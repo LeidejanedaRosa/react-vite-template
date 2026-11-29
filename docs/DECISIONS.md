@@ -4,6 +4,30 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-11-29 — Título do PR sem os ignorados padrão do commitlint
+
+**Contexto**: o commitlint traz uma lista de mensagens ignoradas por padrão, as que o próprio git
+escreve (`Merge ...`, `Revert ...`, `fixup! ...`, `Automatic merge ...`), e as aprova sem aplicar
+regra nenhuma. No hook `commit-msg` isso é útil. No `pr-title.yml`, um título como
+`Revert texto livre` passava e virava a mensagem do merge commit na `main`. Achado pelo CodeRabbit
+na landing-espaco-saude-bemestar e confirmado rodando o commitlint 21.3.
+
+**Decisão**: o workflow usa `commitlint.pr-title.config.js`, que estende `commitlint.config.js` e
+só muda `defaultIgnores: false`. O hook local continua com a config base.
+
+**Alternativas rejeitadas**:
+
+- `defaultIgnores: false` na config base: `git merge` e `git revert` no terminal escrevem a
+  mensagem sozinhos, e o hook passaria a barrar o próprio git.
+- Regex no workflow antes do commitlint: duplicaria a regra fora da ferramenta que já a tem.
+
+**Raciocínio**: o título do PR é sempre digitado por uma pessoa, então nunca é mensagem gerada pelo
+git. Estender a base mantém uma fonte só para as regras (tipos, 72 caracteres), e o teste
+`scripts/commitlint-config.test.mjs` cobre os dois lados: a config do PR recusa os ignorados, e a do
+hook ainda aceita o merge do git.
+
+---
+
 ## 2026-11-26 — Limites de tempo dos testes unitários
 
 **Contexto**: no faladoria-web, dois testes de formulário falharam por tempo com a máquina ocupada

@@ -407,11 +407,13 @@ em paralelo:
 - A versão do Node vem do `.nvmrc`, a mesma para o CI e para a máquina local.
 
 O workflow `.github/workflows/pr-title.yml` (job `Título do PR (Conventional Commits)`) valida o
-título do PR com o mesmo commitlint do hook `commit-msg`. O título vira a mensagem do merge commit
+título do PR com o commitlint do hook `commit-msg`, por uma config própria
+(`commitlint.pr-title.config.js`) que só desliga os ignorados padrão. O título vira a mensagem do merge commit
 na `main`, mas é digitado no GitHub e não passa pelo hook. Ele roda também quando o PR é editado,
 sem refazer o CI inteiro, e valida o título já com o ` (#N)` que o GitHub acrescenta no merge. O
 título entra no script por variável de ambiente, nunca por `${{ }}` dentro do `run:`, que o
-colaria como código (script injection).
+colaria como código (script injection). Os ignorados padrão do commitlint (mensagens que o git
+escreve, como `Merge ...` e `Revert ...`) ficam só no hook: no título do PR, aprovariam texto livre.
 
 ### Revisão automática (CodeRabbit)
 
@@ -944,7 +946,7 @@ Primeiro, `gitleaks git --staged` procura segredos (chave de API, token) no que 
 
 Após lint-staged, o hook executa `pnpm type-check` para garantir que tipos TypeScript estejam corretos.
 
-**Mensagem do commit** (`commit-msg`) — o commitlint barra mensagem fora do [Conventional Commits](https://www.conventionalcommits.org/): sem tipo, tipo ou assunto com maiúscula, ponto no final ou primeira linha acima de 72 caracteres (o título do PR vira a mensagem do merge commit, e o GitHub corta em 72). Mensagens de merge geradas pelo git passam. Regras em `commitlint.config.js`.
+**Mensagem do commit** (`commit-msg`) — o commitlint barra mensagem fora do [Conventional Commits](https://www.conventionalcommits.org/): sem tipo, tipo ou assunto com maiúscula, ponto no final ou primeira linha acima de 72 caracteres (o título do PR vira a mensagem do merge commit, e o GitHub corta em 72). Mensagens de merge e revert geradas pelo git passam no hook, mas não no título do PR (`commitlint.pr-title.config.js`). Regras em `commitlint.config.js`.
 
 **`git push`** — executa todos os testes unitários; se falharem, o push é bloqueado com mensagem de erro.
 

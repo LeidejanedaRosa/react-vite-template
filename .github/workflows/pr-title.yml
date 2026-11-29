@@ -32,9 +32,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # O título é texto de quem abriu o PR: entra por variável de ambiente, nunca interpolado no
       # script com ${{ }}, que o colaria como código (script injection). Valida já com o " (#N)" que
-      # o GitHub acrescenta, porque o limite de 72 vale para a mensagem final.
+      # o GitHub acrescenta, porque o limite de 72 vale para a mensagem final. A config própria
+      # desliga os ignorados padrão, que aprovariam "Revert ..." ou "Merge ..." sem checar nada.
       - name: Validar com o commitlint
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: printf '%s (#%s)\n' "$PR_TITLE" "$PR_NUMBER" | pnpm exec commitlint --verbose
+        run: printf '%s (#%s)\n' "$PR_TITLE" "$PR_NUMBER" | pnpm exec commitlint --config commitlint.pr-title.config.js --verbose

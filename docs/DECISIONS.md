@@ -4,6 +4,35 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-11-30 — Limite de tempo próprio para os testes do commitlint
+
+**Contexto**: `scripts/commitlint-config.test.mjs` roda o commitlint pela linha de comando, como o
+`pr-title.yml` e o hook `commit-msg` rodam, e cada chamada abre um processo Node. No alinhamento dos
+hooks do portfolio, com a máquina carregada (load average 11–13 em 4 núcleos), o teste de 72/73
+caracteres, que chama o commitlint duas vezes, falhou por tempo: 6,3 s com o limite padrão de 5 s
+e, depois de alinhado ao `testTimeout` de 10 s deste template, 11,7 s numa rodada em que as quatro
+anteriores tinham ficado abaixo de 1 s.
+
+**Decisão**: `vi.setConfig({ testTimeout: 30_000 })` só nesse arquivo. Os testes de
+`gitleaks-version-ok` e `push-only-deletes` abrem `/bin/sh`, que leva milissegundos, e continuam
+com os 10 s gerais.
+
+**Alternativas rejeitadas**:
+
+- Subir o `testTimeout` geral: daria a mesma folga aos testes de componente, que rodam dentro do
+  processo do Vitest e não sofrem com isso, e esconderia um travamento de verdade neles.
+- Testar pela API (`@commitlint/lint` e `@commitlint/load`): mais rápido, mas exige duas dependências
+  diretas (o pnpm não deixa importar dependência transitiva) e deixa de testar a linha de comando
+  com `--config` que o workflow usa.
+- Manter os 10 s: o pre-push falharia de vez em quando sem defeito, e o push teria que ser repetido.
+
+**Raciocínio**: o custo desses testes é abrir um processo Node, e é isso que mais sofre com a CPU
+disputada. O limite continua só dizendo quando desistir: com a CPU livre, o arquivo segue levando
+pouco mais de 1 s. A sonda com `testTimeout: 1` confirmou que o `vi.setConfig` vale só para o
+arquivo que o chama: os 7 testes do commitlint falharam e os outros 27 testes de scripts passaram.
+
+---
+
 ## 2026-11-29 — Título do PR sem os ignorados padrão do commitlint
 
 **Contexto**: o commitlint traz uma lista de mensagens ignoradas por padrão, as que o próprio git

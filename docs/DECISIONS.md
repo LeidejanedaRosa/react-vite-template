@@ -4,6 +4,36 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-01 — Ruleset indisponível no plano gratuito: "–" com aviso, não falha
+
+**Contexto**: no career-tech-agent, repositório privado no plano gratuito, o passo do ruleset
+recebeu `403 Upgrade to GitHub Pro or make this repository public to enable this feature.` O passo
+era `required: true`, então qualquer erro virava falha, e o script terminava com exit 1 toda vez,
+sem nada que ele pudesse corrigir. O CodeQL no mesmo repositório já saía como "–".
+
+**Decisão**: o passo do ruleset deixa de ser `required`, e a mensagem do plano gratuito entra na
+lista de "não se aplica". Quando isso acontece, o script imprime no fim um aviso explícito: a branch
+padrão ficou sem proteção nenhuma. Qualquer outro 403, como o de token sem permissão, continua
+falha. As funções de erro saíram para `scripts/lib/github-errors.mjs`, com testes.
+
+**Alternativas rejeitadas**:
+
+- Manter a falha: o script nunca terminaria "verde" num repositório privado gratuito, e falha que
+  sempre aparece deixa de ser lida.
+- "–" sem aviso: o ruleset é a proteção principal do script, não um extra como o CodeQL. Uma linha
+  com "–" no meio da saída esconderia que push direto e merge sem CI continuam liberados.
+
+**Raciocínio**: falha serve para o que dá para corrigir rodando de novo; limite do plano não é isso.
+Mas a ausência de proteção precisa ser vista, por isso o aviso fica no fim da saída, junto dos
+outros avisos.
+
+**Achado junto**: o `describeError` juntava stdout e stderr antes de ler o JSON. O `gh api` não põe
+quebra de linha depois do corpo JSON, então a primeira linha virava `{json}gh: ... (HTTP 403)`, o
+`JSON.parse` falhava e o script mostrava o JSON cru. O teste com o formato real do `gh` pegou o
+defeito; agora os dois são lidos separados.
+
+---
+
 ## 2026-11-30 — Limite de tempo próprio para os testes do commitlint
 
 **Contexto**: `scripts/commitlint-config.test.mjs` roda o commitlint pela linha de comando, como o

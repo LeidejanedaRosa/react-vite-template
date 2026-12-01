@@ -96,6 +96,13 @@ jobs:
   e2e:
     name: E2E (chromium, firefox, webkit)
     runs-on: ubuntu-latest
+    # A imagem oficial já traz os navegadores e as bibliotecas do sistema, no lugar do apt do
+    # `playwright install --with-deps`, que chegou a levar 30 minutos. A tag acompanha a versão
+    # do @playwright/test no pnpm-lock.yaml.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      # UID do usuário do runner, dono do workspace montado; como root, o Firefox não abre.
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
         with:
@@ -106,7 +113,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Conferir se a imagem tem os navegadores desta versão do Playwright
+        run: |
+          missing=$(pnpm exec playwright install --dry-run chromium firefox webkit \
+            | sed -n 's/^ *Install location: *//p' \
+            | while read -r dir; do [ -d "$dir" ] || printf '%s ' "$dir"; done)
+          if [ -n "$missing" ]; then
+            echo "::error::A tag de container.image não corresponde ao @playwright/test do pnpm-lock.yaml. Troque a tag para a mesma versão. Ausentes: $missing"
+            exit 1
+          fi
       # Com CI=true (definido pelo GitHub), o Playwright serve este build com vite preview.
       - run: pnpm run build
       - run: pnpm run test:e2e

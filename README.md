@@ -490,6 +490,11 @@ apagado —, a análise passa a falhar em todo PR; o script avisa, mas não desl
 desligar recurso de segurança fica como decisão de quem cuida do repositório. Rode o script de
 novo sempre que uma linguagem entrar ou sair.
 
+Em repositório privado no plano gratuito, o GitHub não oferece ruleset, secret scanning nem
+CodeQL. Esses passos aparecem como "–", e o script avisa no fim que a branch padrão ficou sem
+proteção: push direto e merge sem CI continuam liberados. Para ter a proteção, o repositório
+precisa ser público ou estar no plano Pro.
+
 ---
 
 ## Configuração do Projeto

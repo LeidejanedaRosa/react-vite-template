@@ -220,7 +220,8 @@ if (failures.length === 0) {
       // script corrija, mas a branch fica sem proteção nenhuma: por isso o aviso, e não só o "–".
       notApplicableWarning:
         'a branch padrão está SEM proteção: push direto, force push e merge sem CI continuam ' +
-        'liberados. O ruleset só existe em repositório público ou no plano Pro.',
+        'liberados. O ruleset só existe em repositório público ou, se privado, nos planos Pro ' +
+        '(conta pessoal) e Team/Enterprise Cloud (organização).',
     }
   )
 

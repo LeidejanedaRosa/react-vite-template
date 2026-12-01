@@ -4,6 +4,29 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-01 — Node mínimo 24: prometer só o que o CI testa
+
+**Contexto**: o `engines` dizia `>=22.12.0`, mas todos os jobs do CI leem o `.nvmrc`, que fixa
+o Node 24. Ninguém testava o 22, e o suporte dele acaba em 30/04/2027 (calendário oficial,
+`nodejs/Release`). O career-tech-agent tinha a mesma diferença e decidiu primeiro (DECISIONS de lá,
+"Node mínimo 24").
+
+**Decisão**: `engines.node` passa a `>=24`, igual ao `.nvmrc`. README e CONTRIBUTING acompanham.
+O `@types/node` continua no 22: ele só define quais APIs o TypeScript enxerga, e subir para o 24
+é uma atualização de dependência, com PR próprio quando houver motivo.
+
+**Alternativas rejeitadas**:
+
+- Manter `>=22.12.0`, que é o mínimo real das dependências (`vite`, `@axe-core/playwright`): é uma
+  promessa que nenhum teste verifica.
+- Uma matriz no CI com 22 e 24: dobra o tempo dos jobs para dar suporte a uma versão que nenhum
+  projeto daqui usa.
+
+**Raciocínio**: o `engines` é uma promessa para quem instala o projeto. Promessa sem teste é
+palpite. Quando o `.nvmrc` subir para o 26, o `engines` sobe junto.
+
+---
+
 ## 2026-12-01 — Ruleset indisponível no plano gratuito: "–" com aviso, não falha
 
 **Contexto**: no career-tech-agent, repositório privado no plano gratuito, o passo do ruleset

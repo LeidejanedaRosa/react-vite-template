@@ -350,7 +350,7 @@ Aliases configurados em `tsconfig.app.json`, `tsconfig.test.json` e `vite.config
 
 ### Pré-requisitos
 
-- Node.js >= 22.12 (o `.nvmrc` fixa o 24, usado no CI)
+- Node.js >= 24 (a versão do `.nvmrc`, a única que o CI testa)
 - pnpm >= 9 (`npm install -g pnpm`)
 - [gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.20 ou mais novo — exigido pelo pre-commit (não vem pelo npm)
 

@@ -40,6 +40,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🔒 Segurança
 
+- `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, crítico: injeção de comando no Windows ao executar `.bat`), só como dependência do `eslint`. Lockfile editado à mão: o `pnpm update` também trocava o `@babel/runtime`, sem relação com o alerta
 - `pnpm audit` de 82 alertas (1 crítico, 47 altos) para zero, todos em ferramentas de dev — `pnpm audit --prod` já estava limpo, nada chegava ao navegador
 - Dependências atualizadas dentro da versão principal (`pnpm update`, piso novo no `package.json`) e `@lhci/cli` 0.15 → 0.16, que trocou o `express` vulnerável (crítico, `proxy-addr`) e o `lighthouse` 12 → 13
 - `pnpm.overrides` com faixa, só onde o pacote ainda não tem versão corrigida: `minimatch` 7–11.0.0 → `^11.0.5` (deixa a 3.x do `@eslint/eslintrc`, de API diferente, intocada) e `glob` 13 → `^14.0.2` (só o `@sentry/vite-plugin`, que usa `glob(padrões, { absolute, nodir })`, igual na 14). Remover cada um quando o pacote que o puxa pedir a versão corrigida

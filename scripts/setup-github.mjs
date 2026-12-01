@@ -10,6 +10,7 @@ import {
   codeqlLanguages,
   staleCodeqlLanguages,
 } from './lib/codeql-languages.mjs'
+import { describeError, isNotApplicable } from './lib/github-errors.mjs'
 
 const RULESET_NAME = 'Proteger branches de integração'
 
@@ -74,37 +75,14 @@ function gh(method, path, body) {
   return output.trim() ? JSON.parse(output) : null
 }
 
-function describeError(error) {
-  const raw =
-    `${error.stdout ?? ''}${error.stderr ?? ''}`.trim() || error.message
-
-  try {
-    return JSON.parse(raw.split('\n')[0]).message
-  } catch {
-    return raw.split('\n')[0]
-  }
-}
-
-// Recusas que significam "este recurso não existe para este repositório" (ex.: secret
-// scanning e CodeQL em repositório privado sem Advanced Security). Qualquer outro erro,
-// como conflito ou serviço indisponível, é falha de verdade.
-const NOT_APPLICABLE_STATUS = [403, 422]
-const NOT_APPLICABLE_MESSAGE =
-  /advanced security|not available|not supported|not enabled|no supported languages/i
-
-function isNotApplicable(error) {
-  const status = Number(/\(HTTP (\d{3})\)/.exec(`${error.stderr ?? ''}`)?.[1])
-
-  return (
-    NOT_APPLICABLE_STATUS.includes(status) &&
-    NOT_APPLICABLE_MESSAGE.test(describeError(error))
-  )
-}
-
 const failures = []
 const warnings = []
 
-function step(label, action, { required = false } = {}) {
+function step(
+  label,
+  action,
+  { required = false, notApplicableWarning = null } = {}
+) {
   try {
     const result = action()
     if (result?.skipped) {
@@ -117,6 +95,7 @@ function step(label, action, { required = false } = {}) {
 
     console.log(`  ${skipped ? '–' : '✗'} ${label}: ${describeError(error)}`)
     if (!skipped) failures.push(label)
+    if (skipped && notApplicableWarning) warnings.push(notApplicableWarning)
   }
 }
 
@@ -236,7 +215,13 @@ if (failures.length === 0) {
   step(
     `Proteção da branch padrão${options.branch.length ? ` e de ${options.branch.join(', ')}` : ''}`,
     upsertRuleset,
-    { required: true }
+    {
+      // Em repositório privado no plano gratuito o GitHub não oferece ruleset. Não há o que o
+      // script corrija, mas a branch fica sem proteção nenhuma: por isso o aviso, e não só o "–".
+      notApplicableWarning:
+        'a branch padrão está SEM proteção: push direto, force push e merge sem CI continuam ' +
+        'liberados. O ruleset só existe em repositório público ou no plano Pro.',
+    }
   )
 
   step('Dependabot: alertas de vulnerabilidade', () =>

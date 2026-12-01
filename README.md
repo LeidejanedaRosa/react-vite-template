@@ -493,7 +493,8 @@ novo sempre que uma linguagem entrar ou sair.
 Em repositório privado no plano gratuito, o GitHub não oferece ruleset, secret scanning nem
 CodeQL. Esses passos aparecem como "–", e o script avisa no fim que a branch padrão ficou sem
 proteção: push direto e merge sem CI continuam liberados. Para ter a proteção, o repositório
-precisa ser público ou estar no plano Pro.
+precisa ser público ou, se privado, estar no plano Pro (conta pessoal) ou Team/Enterprise Cloud
+(organização).
 
 ---
 

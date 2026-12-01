@@ -24,9 +24,10 @@ alerta, mas trocava também o `@babel/runtime` do `@testing-library/dom`, sem re
 `pnpm install --frozen-lockfile`, `pnpm why cross-spawn`, `pnpm audit` zerado e lint. O mesmo
 alerta quebrou o career-tech-agent no mesmo dia, corrigido do mesmo jeito.
 
-**Regra prática**: CI vermelho no audit sem mudança de dependência é alerta novo, não defeito do
-PR. Corrigir numa branch própria, com o diff do tamanho da correção, e atualizar a branch do PR
-depois do merge.
+**Regra prática**: antes de culpar o PR, rodar o mesmo `pnpm audit` na `main`. Se ela também
+reprova com o mesmo advisory (GHSA), é alerta novo: corrigir numa branch própria, com o diff do
+tamanho da correção, e atualizar a branch do PR depois do merge. Se só o PR reprova, a causa está
+nele (dependência ou nível do audit).
 
 ---
 

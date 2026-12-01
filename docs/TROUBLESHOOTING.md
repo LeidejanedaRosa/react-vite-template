@@ -6,6 +6,26 @@ Formato de cada entrada: título com o sintoma, **Data**, **Sintoma**, **Causa r
 
 ---
 
+## E2E levando 30 minutos no `playwright install --with-deps`
+
+**Data**: 2026-12-01
+
+**Sintoma**: o job "E2E (chromium, firefox, webkit)" variava de 4 a 35 minutos sem mudança de
+código, e às vezes falhava no `apt`, antes de qualquer teste rodar.
+
+**Causa raiz**: o `--with-deps` instala as bibliotecas do sistema pelo `apt`, e o espelho do Ubuntu
+usado pelo runner às vezes fica lento. No run mais lento, o `apt` baixou 139 MB a 77 kB/s (30 min),
+e os navegadores, de outro servidor, chegaram em 13 s.
+
+**Solução**: o job passou a rodar na imagem oficial do Playwright, que já traz as duas coisas (ver
+DECISIONS, "E2E na imagem oficial do Playwright").
+
+**Regra prática**: antes de otimizar um passo lento, abrir o log e ver qual parte dele gasta o
+tempo. Aqui, o cache óbvio (navegadores) economizaria 13 s de 30 minutos. Para medir vários runs de
+uma vez, `gh run view <id> --json jobs` traz início e fim de cada passo.
+
+---
+
 ## CI quebrado no `pnpm audit` sem mudança de código: `cross-spawn` crítico
 
 **Data**: 2026-12-01

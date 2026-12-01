@@ -49,6 +49,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🐛 Corrigido
 
+- CI: o job de E2E roda na imagem oficial do Playwright (`mcr.microsoft.com/playwright`), sem o `apt` do `playwright install --with-deps`, que chegou a levar 30 minutos e a falhar. Um passo confere se a tag da imagem acompanha o `@playwright/test` do lockfile (ver DECISIONS, 2026-12-01)
 - `setup-github.mjs`: o 403 do ruleset em repositório privado no plano gratuito sai como "–", com um aviso de que a branch padrão ficou sem proteção, em vez de falhar o script toda vez (ver DECISIONS, 2026-12-01). As mensagens de erro do GitHub saem limpas, sem o JSON cru grudado no stderr
 - Testes do commitlint com limite de 30 s só no seu arquivo (`vi.setConfig` em `scripts/commitlint-config.test.mjs`): cada chamada abre um processo Node, e o teste de 72/73 chegou a 11,7 s numa máquina carregada, passando dos 10 s gerais. Os outros testes continuam com 10 s. Achado no alinhamento dos hooks do portfolio
 - Título do PR validado com `defaultIgnores: false` (`commitlint.pr-title.config.js`, estende a config base). Os ignorados padrão do commitlint aprovavam sem checar nada títulos como `Revert texto livre`, `Merge ...` e `fixup! ...`, que viravam a mensagem do merge commit. O hook `commit-msg` continua com os ignorados, para aceitar as mensagens de merge e revert que o próprio git escreve. Testes em `scripts/commitlint-config.test.mjs`. Achado pelo CodeRabbit no alinhamento dos hooks da landing-espaco-saude-bemestar

@@ -114,10 +114,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Conferir se a imagem tem os navegadores desta versão do Playwright
+        # Em container o padrão é `sh -e`, sem pipefail; com bash o GitHub usa `-eo pipefail`, e uma
+        # falha do dry-run para o passo em vez de virar uma lista vazia que passa.
+        shell: bash
         run: |
-          missing=$(pnpm exec playwright install --dry-run chromium firefox webkit \
-            | sed -n 's/^ *Install location: *//p' \
-            | while read -r dir; do [ -d "$dir" ] || printf '%s ' "$dir"; done)
+          dry_run=$(pnpm exec playwright install --dry-run chromium firefox webkit)
+          locations=$(sed -n 's/^ *Install location: *//p' <<< "$dry_run")
+          if [ -z "$locations" ]; then
+            echo "::error::O playwright install --dry-run não listou nenhuma pasta de navegador; não há o que conferir."
+            exit 1
+          fi
+          missing=""
+          while read -r dir; do
+            [ -d "$dir" ] || missing+="$dir "
+          done <<< "$locations"
           if [ -n "$missing" ]; then
             echo "::error::A tag de container.image não corresponde ao @playwright/test do pnpm-lock.yaml. Troque a tag para a mesma versão. Ausentes: $missing"
             exit 1

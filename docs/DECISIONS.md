@@ -4,6 +4,38 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-01 — lint-staged 17
+
+**Contexto**: o template estava no lint-staged ^15, e todo projeto novo nasce dele. O
+career-tech-agent já tinha passado para a 17 no mesmo dia (DECISIONS de lá, "lint-staged 17"). O
+que segurava a troca era o Node: a 17 exige 22.22.1, e o mínimo do template passou a 24 ("Node
+mínimo 24").
+
+**Decisão**: `lint-staged` ^17.6.3, com `pnpm add -D`. A config (`.lintstagedrc.json`) não muda.
+
+- **Mudanças incompatíveis da 16 e da 17, conferidas:** a 16 tirou o `--shell` e trocou o `execa`
+  por outro executor; a config daqui é só lista de comandos, sem shell nem funções. A 17 pede Node
+  22.22.1 (mínimo 24) e Git 2.32 (local 2.43), deixa o `yaml` opcional (a config é JSON) e usa
+  `git update-index --again` no lugar de `git add` para devolver ao commit o que as tarefas
+  corrigiram.
+- **Lockfile (36 pacotes a menos):** saem as árvores do `listr2`, do `execa` e do `micromatch`,
+  mais `commander`, `chalk`, `lilconfig` e `pidtree`; entra o `tinyexec`, e o `string-argv` sobe
+  para 0.4. O `yaml` continua, marcado como opcional. `pnpm install --frozen-lockfile` e
+  `pnpm audit` limpos.
+- **Conferido numa worktree descartável, com commits reais pelo Husky:** um arquivo mal formatado
+  entra no commit já formatado, sem sobra fora do stage; uma variável não usada barra o commit, e o
+  arquivo volta ao estado de antes.
+
+**Alternativas rejeitadas**:
+
+- Esperar o PR mensal do Dependabot: a major chegaria só no próximo ciclo, e até lá todo projeto
+  novo nasceria na 15.
+
+**Raciocínio**: melhoria descoberta num projeto volta para o template, para o próximo projeto já
+nascer com ela.
+
+---
+
 ## 2026-12-01 — E2E na imagem oficial do Playwright
 
 **Contexto**: em 4 dos 12 últimos runs do CI, o passo `playwright install --with-deps` levou de

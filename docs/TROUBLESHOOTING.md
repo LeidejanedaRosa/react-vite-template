@@ -6,6 +6,29 @@ Formato de cada entrada: título com o sintoma, **Data**, **Sintoma**, **Causa r
 
 ---
 
+## Passo `run:` em container passa mesmo com o primeiro comando do pipe falhando
+
+**Data**: 2026-12-01
+
+**Sintoma**: na revisão do PR #47, o CodeRabbit apontou que a conferência da imagem do Playwright
+passaria se o `playwright install --dry-run` falhasse. Simulado localmente: comando falhando e saída
+sem nenhuma pasta saíam os dois com exit 0.
+
+**Causa raiz**: sem `shell:`, um passo `run:` dentro de `container:` roda em `sh -e {0}` (dash), e
+não em bash como no runner. O `-e` não enxerga a falha do primeiro comando de um pipe (falta o
+`pipefail`), então o `sed` recebia nada, a lista de pastas ficava vazia, e "nenhuma pasta ausente"
+virava sucesso.
+
+**Solução**: `shell: bash` no passo, que o GitHub roda com `bash -eo pipefail`. A saída do dry-run
+é guardada numa variável antes do `sed`, e uma lista vazia de pastas falha com mensagem própria.
+Testados os quatro casos (ok, tag errada, dry-run falhando, saída sem pastas).
+
+**Regra prática**: num job com `container:`, conferir no log a linha `shell:` de cada passo. Passo
+com pipe ou sintaxe de bash (`<<<`, `+=`, `[[ ]]`) declara `shell: bash`. E uma checagem que passa
+com a lista vazia precisa falhar quando não há nada para conferir.
+
+---
+
 ## E2E levando 30 minutos no `playwright install --with-deps`
 
 **Data**: 2026-12-01

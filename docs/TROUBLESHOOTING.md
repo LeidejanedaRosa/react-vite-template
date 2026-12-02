@@ -6,6 +6,49 @@ Formato de cada entrada: título com o sintoma, **Data**, **Sintoma**, **Causa r
 
 ---
 
+## Passo `run:` em container passa mesmo com o primeiro comando do pipe falhando
+
+**Data**: 2026-12-01
+
+**Sintoma**: na revisão do PR #47, o CodeRabbit apontou que a conferência da imagem do Playwright
+passaria se o `playwright install --dry-run` falhasse. Simulado localmente: comando falhando e saída
+sem nenhuma pasta saíam os dois com exit 0.
+
+**Causa raiz**: sem `shell:`, um passo `run:` dentro de `container:` roda em `sh -e {0}` (dash), e
+não em bash como no runner. O `-e` não enxerga a falha do primeiro comando de um pipe (falta o
+`pipefail`), então o `sed` recebia nada, a lista de pastas ficava vazia, e "nenhuma pasta ausente"
+virava sucesso.
+
+**Solução**: `shell: bash` no passo, que o GitHub roda com `bash -eo pipefail`. A saída do dry-run
+é guardada numa variável antes do `sed`, e uma lista vazia de pastas falha com mensagem própria.
+Testados os quatro casos (ok, tag errada, dry-run falhando, saída sem pastas).
+
+**Regra prática**: num job com `container:`, conferir no log a linha `shell:` de cada passo. Passo
+com pipe ou sintaxe de bash (`<<<`, `+=`, `[[ ]]`) declara `shell: bash`. E uma checagem que passa
+com a lista vazia precisa falhar quando não há nada para conferir.
+
+---
+
+## E2E levando 30 minutos no `playwright install --with-deps`
+
+**Data**: 2026-12-01
+
+**Sintoma**: o job "E2E (chromium, firefox, webkit)" variava de 4 a 35 minutos sem mudança de
+código, e às vezes falhava no `apt`, antes de qualquer teste rodar.
+
+**Causa raiz**: o `--with-deps` instala as bibliotecas do sistema pelo `apt`, e o espelho do Ubuntu
+usado pelo runner às vezes fica lento. No run mais lento, o `apt` baixou 139 MB a 77 kB/s (30 min),
+e os navegadores, de outro servidor, chegaram em 13 s.
+
+**Solução**: o job passou a rodar na imagem oficial do Playwright, que já traz as duas coisas (ver
+DECISIONS, "E2E na imagem oficial do Playwright").
+
+**Regra prática**: antes de otimizar um passo lento, abrir o log e ver qual parte dele gasta o
+tempo. Aqui, o cache óbvio (navegadores) economizaria 13 s de 30 minutos. Para medir vários runs de
+uma vez, `gh run view <id> --json jobs` traz início e fim de cada passo.
+
+---
+
 ## CI quebrado no `pnpm audit` sem mudança de código: `cross-spawn` crítico
 
 **Data**: 2026-12-01

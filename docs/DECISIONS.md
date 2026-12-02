@@ -4,6 +4,32 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-01 — E2E na imagem oficial do Playwright
+
+**Contexto**: em 4 dos 12 últimos runs do CI, o passo `playwright install --with-deps` levou de
+10 a 31 minutos; nos outros 8, de 34 a 58 s. O log do run mais lento mostra onde está o tempo: o
+`apt` baixou 139 MB a 77 kB/s em 30 minutos, e os navegadores, do CDN do Playwright, em 13 s. Os
+testes em si levam de 3 a 4 minutos em todos os runs. No mesmo dia, o `apt` falhou de vez duas
+vezes (aqui no #37 e no career-tech-agent #98). Ver TROUBLESHOOTING, "E2E levando 30 minutos".
+
+**Decisão**: o job de E2E roda dentro de `mcr.microsoft.com/playwright:v1.65.1-noble`, que já traz
+os navegadores e as bibliotecas do sistema. O `playwright install` sai do job. Um passo novo
+confere se a imagem tem as pastas de navegador que o `@playwright/test` do lockfile espera e, se
+não tiver, falha dizendo para trocar a tag.
+
+**Alternativas rejeitadas**:
+
+- `actions/cache` dos navegadores (`~/.cache/ms-playwright`): economiza os 13 s do CDN e deixa os
+  30 minutos do `apt` onde estão.
+- `timeout-minutes` com nova tentativa: o run lento continua lento, só falha mais cedo.
+
+**Raciocínio**: a medição apontou o `apt` como causa, e a imagem é o único caminho que o tira do
+job. O custo é manter duas versões iguais: quando o Dependabot subir o `@playwright/test`, a tag da
+imagem precisa subir no mesmo PR. O passo de conferência transforma esse esquecimento em uma
+mensagem clara, no lugar do "Executable doesn't exist" do Playwright.
+
+---
+
 ## 2026-12-01 — Node mínimo 24: prometer só o que o CI testa
 
 **Contexto**: o `engines` dizia `>=22.12.0`, mas todos os jobs do CI leem o `.nvmrc`, que fixa

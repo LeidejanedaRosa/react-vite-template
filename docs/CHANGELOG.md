@@ -38,7 +38,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - `web-vitals` 4 → 6: as funções usadas (`onCLS`, `onFCP`, `onINP`, `onLCP`, `onTTFB`) continuam; o teste unitário usa mock, quem confirma o pacote real é o e2e
 - Ainda na fila: TypeScript 7, `@vitejs/plugin-react` 6
 - ESLint 10 adiado: quebra o `eslint-plugin-react` (ver [DECISIONS](DECISIONS.md), 2026-11-24)
-- `lint-staged` 15 → 17: sai a árvore do `listr2`, do `execa` e do `micromatch` (36 pacotes a menos no lockfile); exige Node 22.22.1, coberto pelo mínimo 24 (ver [DECISIONS](DECISIONS.md), 2026-12-01)
+- `lint-staged` 15 → 17.5 (`~17.5.1`): sai a árvore do `listr2`, do `execa` e do `micromatch` (36 pacotes a menos no lockfile); exige Node 22.22.1, coberto pelo mínimo 24. A 17.6 fica de fora, também no Dependabot: ela põe no commit qualquer arquivo rastreado que mude durante o hook (ver [DECISIONS](DECISIONS.md), 2026-12-01)
 
 ### 🔒 Segurança
 

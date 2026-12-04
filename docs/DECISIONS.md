@@ -11,16 +11,26 @@ career-tech-agent já tinha passado para a 17 no mesmo dia (DECISIONS de lá, "l
 que segurava a troca era o Node: a 17 exige 22.22.1, e o mínimo do template passou a 24 ("Node
 mínimo 24").
 
-**Decisão**: `lint-staged` ^17.6.3, com `pnpm add -D`. A config (`.lintstagedrc.json`) não muda.
+**Decisão**: `lint-staged` ~17.5.1, só com patches. A config (`.lintstagedrc.json`) não muda.
+
+- **Por que 17.5 e não a 17.6.3, a mais nova (2026-12-04):** na revisão do PR #48, o CodeRabbit
+  apontou que a 17.6 mudou o que volta ao commit depois das tarefas. Conferido no código instalado
+  (`lib/gitWorkflow.js`): a 17.5.1 faz `git add` só dos arquivos que casaram com a config; a 17.6.3
+  compara o diff não staged de todos os arquivos rastreados, antes e depois das tarefas, e faz
+  `git add` de qualquer um que mudou. Reproduzido numa worktree: com uma tarefa editando o
+  `README.md` enquanto o commit tinha só `src/probe.ts`, a 17.6.3 pôs os dois no commit, e a 17.5.1
+  só o `src/probe.ts`. Na prática, basta o editor salvar outro arquivo durante o hook.
+- **O Dependabot ignora `>=17.6.0`** (`.github/dependabot.yml`). Reavaliar quando sair uma versão
+  que volte a limitar o `git add` aos arquivos da config.
 
 - **Mudanças incompatíveis da 16 e da 17, conferidas:** a 16 tirou o `--shell` e trocou o `execa`
   por outro executor; a config daqui é só lista de comandos, sem shell nem funções. A 17 pede Node
-  22.22.1 (mínimo 24) e Git 2.32 (local 2.43), deixa o `yaml` opcional (a config é JSON) e usa
-  `git update-index --again` no lugar de `git add` para devolver ao commit o que as tarefas
-  corrigiram.
+  22.22.1 (mínimo 24) e Git 2.32 (local 2.43) e deixa o `yaml` opcional (a config é JSON). O que as
+  tarefas corrigem volta ao commit por `git add` (a 17.0 chegou a usar `git update-index --again`,
+  e a 17.0.6 voltou atrás).
 - **Lockfile (36 pacotes a menos):** saem as árvores do `listr2`, do `execa` e do `micromatch`,
-  mais `commander`, `chalk`, `lilconfig` e `pidtree`; entra o `tinyexec`, e o `string-argv` sobe
-  para 0.4. O `yaml` continua, marcado como opcional. `pnpm install --frozen-lockfile` e
+  mais `commander`, `chalk`, `lilconfig` e `pidtree`; entra o `tinyexec`. O `yaml` continua, marcado
+  como opcional. `pnpm install --frozen-lockfile` e
   `pnpm audit` limpos.
 - **Conferido numa worktree descartável, com commits reais pelo Husky:** um arquivo mal formatado
   entra no commit já formatado, sem sobra fora do stage; uma variável não usada barra o commit, e o
@@ -30,6 +40,8 @@ mínimo 24").
 
 - Esperar o PR mensal do Dependabot: a major chegaria só no próximo ciclo, e até lá todo projeto
   novo nasceria na 15.
+- Ficar na 17.6.3 e aceitar o risco: é raro e se desfaz com `--amend`, mas o template passaria o
+  risco para todo projeto que nasce dele.
 
 **Raciocínio**: melhoria descoberta num projeto volta para o template, para o próximo projeto já
 nascer com ela.

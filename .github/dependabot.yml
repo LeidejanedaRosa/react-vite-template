@@ -14,6 +14,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # A 17.6 passou a pôr no commit qualquer arquivo rastreado que mude durante o hook, não só
+      # os da config (DECISIONS, 2026-12-04). Tirar daqui quando uma versão nova corrigir.
+      - dependency-name: lint-staged
+        versions: ['>=17.6.0']
 
   - package-ecosystem: github-actions
     directory: /

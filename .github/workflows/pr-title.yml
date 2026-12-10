@@ -19,6 +19,10 @@ env:
 jobs:
   title:
     name: Título do PR (Conventional Commits)
+    # O Dependabot gera o título a partir do dependabot.yml, e o do PR agrupado ("bump the
+    # minor-and-patch group across 1 directory with N updates") passa sozinho dos 72 caracteres.
+    # Job pulado conta como verde no check obrigatório do ruleset.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

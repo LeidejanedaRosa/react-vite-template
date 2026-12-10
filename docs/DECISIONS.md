@@ -4,6 +4,44 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-10 — Título do PR não é validado nos PRs do Dependabot
+
+**Contexto**: o PR #42, aberto pelo Dependabot em 2026-12-01 com a primeira rodada agrupada, ficou
+bloqueado: o check "Título do PR (Conventional Commits)" reprovou.
+
+```
+chore(deps-dev): bump the minor-and-patch group across 1 directory with 7 updates (#42)
+└──────────────────────── 87 caracteres; o limite é 72 ───────────────────────────┘
+```
+
+O texto vem do Dependabot e só o prefixo é configurável. Renomear o grupo não resolve: o trecho
+fixo ("bump the … group across 1 directory with N updates") já passa do limite sozinho. Achado
+pelo CodeRabbit no PR #89 do portfolio, ao levar o `dependabot.yml` para os outros repositórios.
+
+**Decisão**: o job do `pr-title.yml` roda só quando o autor do PR não é o `dependabot[bot]`. O
+GitHub conta job pulado como verde, então o check obrigatório do ruleset continua satisfeito.
+
+- O que o job deixa de conferir é o que nós mesmos configuramos: o tipo e o escopo do título do
+  Dependabot vêm de `commit-message` no `dependabot.yml`.
+- Os merge commits do Dependabot na `main` passam dos 72 caracteres. É o custo aceito.
+- O filtro olha quem abriu o PR, e não o texto do título: um PR de pessoa com "bump" no título
+  continua sendo validado.
+
+Junto, uma limitação do `ignore` do `lint-staged` (`>=17.6.0`), também apontada pelo CodeRabbit:
+ele vale para os PRs de segurança, além dos de versão. Uma falha corrigida só na 17.6 ou depois
+não ganha PR automático. O alerta do Dependabot continua aparecendo, qualquer que seja a
+gravidade; o `pnpm audit --audit-level high` do CI barra o merge só quando ela é alta ou crítica.
+Registrado no próprio `dependabot.yml`.
+
+**Alternativas rejeitadas**:
+
+- Validar o Dependabot com uma segunda config do commitlint, sem limite de tamanho: continuaria
+  conferindo tipo e escopo, mas são duas configs para manter, e o tipo e o escopo já saem da
+  nossa config.
+- Editar o título à mão antes de cada merge: depende de lembrar, em todos os repositórios.
+
+---
+
 ## 2026-12-01 — lint-staged 17
 
 **Contexto**: o template estava no lint-staged ^15, e todo projeto novo nasce dele. O

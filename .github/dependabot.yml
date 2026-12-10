@@ -17,6 +17,8 @@ updates:
     ignore:
       # A 17.6 passou a pôr no commit qualquer arquivo rastreado que mude durante o hook, não só
       # os da config (DECISIONS, 2026-12-04). Tirar daqui quando uma versão nova corrigir.
+      # O ignore vale também para os PRs de segurança: uma falha corrigida só na 17.6+ chega pelo
+      # alerta do Dependabot e pelo pnpm audit do CI, sem PR automático.
       - dependency-name: lint-staged
         versions: ['>=17.6.0']
 

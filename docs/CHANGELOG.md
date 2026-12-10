@@ -50,6 +50,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🐛 Corrigido
 
+- `pr-title.yml` pula os PRs do Dependabot: o título do PR agrupado ("chore(deps-dev): bump the minor-and-patch group across 1 directory with 7 updates (#42)", 87 caracteres) reprovava no limite de 72 e travava o merge. O título vem do `dependabot.yml`; job pulado conta como verde no check obrigatório (ver DECISIONS, 2026-12-10)
 - CI: o job de E2E roda na imagem oficial do Playwright (`mcr.microsoft.com/playwright`), sem o `apt` do `playwright install --with-deps`, que chegou a levar 30 minutos e a falhar. Um passo confere se a tag da imagem acompanha o `@playwright/test` do lockfile (ver DECISIONS, 2026-12-01)
 - `setup-github.mjs`: o 403 do ruleset em repositório privado no plano gratuito sai como "–", com um aviso de que a branch padrão ficou sem proteção, em vez de falhar o script toda vez (ver DECISIONS, 2026-12-01). As mensagens de erro do GitHub saem limpas, sem o JSON cru grudado no stderr
 - Testes do commitlint com limite de 30 s só no seu arquivo (`vi.setConfig` em `scripts/commitlint-config.test.mjs`): cada chamada abre um processo Node, e o teste de 72/73 chegou a 11,7 s numa máquina carregada, passando dos 10 s gerais. Os outros testes continuam com 10 s. Achado no alinhamento dos hooks do portfolio

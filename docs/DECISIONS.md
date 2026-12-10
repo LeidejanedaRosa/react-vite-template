@@ -29,8 +29,9 @@ GitHub conta job pulado como verde, então o check obrigatório do ruleset conti
 
 Junto, uma limitação do `ignore` do `lint-staged` (`>=17.6.0`), também apontada pelo CodeRabbit:
 ele vale para os PRs de segurança, além dos de versão. Uma falha corrigida só na 17.6 ou depois
-não ganha PR automático; o alerta do Dependabot continua aparecendo, e o `pnpm audit` do CI barra
-o merge. Registrado no próprio `dependabot.yml`.
+não ganha PR automático. O alerta do Dependabot continua aparecendo, qualquer que seja a
+gravidade; o `pnpm audit --audit-level high` do CI barra o merge só quando ela é alta ou crítica.
+Registrado no próprio `dependabot.yml`.
 
 **Alternativas rejeitadas**:
 

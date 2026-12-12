@@ -31,12 +31,17 @@ parar:
 
 ```
 17.7  arquivo a mais no commit   →  aparece no git show --stat, no diff do PR e no CodeRabbit;
-                                    desfaz com --amend antes do push
+                                    desfaz antes do push (ver abaixo)
 17.5  código fora do lugar na    →  só aparece se alguém rodar o type-check ou reparar no editor
       cópia local
 ```
 
-O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. Sem o `ignore`, os PRs
+O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. Desfazer não é só um
+`--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso, só no stage, à
+versão do commit anterior (`git restore --source=HEAD~1 --staged <arquivo>`), e depois
+`git commit --amend --no-edit`. A mudança dele continua no arquivo, fora do stage. A receita
+completa (stage vazio antes, commit de merge, commit que não é o último) está no
+[TROUBLESHOOTING](TROUBLESHOOTING.md), "Commit levou um arquivo que não estava em stage". Sem o `ignore`, os PRs
 de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na entrada de
 2026-12-10).
 

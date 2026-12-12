@@ -6,6 +6,49 @@ Formato de cada entrada: título com o sintoma, **Data**, **Sintoma**, **Causa r
 
 ---
 
+## Commit levou um arquivo que não estava em stage
+
+**Data**: 2026-12-12
+
+**Sintoma**: `git show --stat` (ou o diff do PR) mostra no commit um arquivo que você não colocou
+em stage. O hook passou sem aviso.
+
+**Causa raiz**: o arquivo mudou enquanto o `pre-commit` rodava, quase sempre porque o editor salvou
+(salvamento automático ou formatar ao salvar). Desde a 17.6, o `lint-staged` faz `git add` de todo
+arquivo rastreado que mudou durante as tarefas, não só dos que estavam em stage. É um risco aceito
+de propósito (ver [DECISIONS](DECISIONS.md), 2026-12-12).
+
+**Solução**, antes do push, quando o intruso está no **último** commit:
+
+```bash
+git diff --cached --name-only                          # precisa sair vazio: nada mais em stage
+git restore --source=HEAD~1 --staged <arquivo-a-mais>  # volta o intruso, no stage, à versão anterior
+git commit --amend --no-edit                           # refaz o commit sem ele, com o hook
+```
+
+- Se o primeiro comando listar arquivos, eles iriam junto no `--amend`. Tire do stage antes
+  (`git restore --staged <arquivo>`) e coloque de volta depois.
+- O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
+  outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
+- A sua mudança no intruso não se perde: continua no arquivo, fora do stage.
+- Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último).
+  Use o rebase interativo:
+
+  ```bash
+  git rebase -i <commit-afetado>~1   # no editor, troque "pick" por "edit" na linha do afetado
+  git restore --source=HEAD~1 --staged <arquivo-a-mais>
+  git commit --amend --no-edit
+  git stash                          # o rebase não continua com mudança fora do stage
+  git rebase --continue
+  git stash pop                      # a sua mudança no intruso volta, fora do stage
+  ```
+
+**Regra prática**: não salvar arquivos enquanto o commit roda, e conferir `git show --stat` depois
+de cada commit. Um segredo num arquivo intruso não chega a esse ponto: o gitleaks roda depois do
+`lint-staged` e barra o commit.
+
+---
+
 ## Passo `run:` em container passa mesmo com o primeiro comando do pipe falhando
 
 **Data**: 2026-12-01

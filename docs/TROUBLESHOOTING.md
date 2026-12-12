@@ -47,33 +47,29 @@ git stash pop --index                                             # devolve o se
 - Se o `stash pop` der conflito, o stash continua guardado (`git stash list`). Resolva o conflito e
   rode `git stash drop`.
 
-Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último). Use o
-rebase interativo:
+Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último). Em vez
+de reescrever o histórico, faça um commit novo que desfaz só a mudança do intruso:
 
 ```bash
-git stash                                          # o rebase só começa com tudo limpo
-git rebase -i --rebase-merges <commit-afetado>~1   # no editor, troque "pick" por "edit" na linha do afetado
-git restore --source=HEAD~1 --staged --worktree <arquivo-a-mais>
-git commit --amend --no-edit
-git diff HEAD~1 HEAD -- <arquivo-a-mais>           # precisa sair vazio
-git restore --source=HEAD@{1} --worktree <arquivo-a-mais>
-git stash                                          # o rebase não continua com mudança fora do stage
-git rebase --continue
-git stash pop                                      # a mudança no intruso volta, fora do stage
-git stash pop --index                              # o seu trabalho de antes, com o stage como estava
+git stash                                                                    # guarda o seu trabalho, em stage e fora dele
+git diff <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz só a mudança do intruso
+git commit -m "revert: drop unintended <arquivo-a-mais> change"
+git diff --stat HEAD~1 HEAD                                                  # precisa listar só o intruso
+git restore --source=HEAD~1 --worktree <arquivo-a-mais>                      # a mudança dele volta, fora do stage
+git stash pop --index                                                        # devolve o seu trabalho, com o stage como estava
 ```
 
-- Se o `rebase -i` não abrir o editor (ele recusa começar com mudança no arquivo), pare: os
-  comandos seguintes mexeriam no último commit, não no afetado. Rode `git status`, guarde o que
-  sobrou e comece de novo.
-- O `--rebase-merges` mantém os merges que estão no caminho. Sem ele, o Git refaz os commits em
-  linha e o merge some do histórico. Se o afetado for o próprio merge, a linha dele começa com
-  `merge`, que não aceita `edit`: acrescente uma linha só com `break` logo abaixo dela.
-- Se o `--continue` parar em conflito (um commit seguinte mexeu nas mesmas linhas do intruso),
-  resolva, rode `git add` e `git rebase --continue` de novo. Os `stash pop` vêm só depois de o
-  rebase terminar: com conflito aberto, eles falham.
-- As observações da receita de cima valem aqui: o primeiro `git stash` vazio, a formatação e o
-  conflito no `pop`.
+- Por que não `rebase -i`: ele refaz os merges do caminho do zero, e o que existia só no commit de
+  merge (um arquivo novo, uma resolução de conflito) some, mesmo com `--rebase-merges`. O commit
+  novo não reescreve nada: o intruso continua no histórico da branch, mas sai do resultado. Um
+  segredo não chega a esse ponto, porque o gitleaks roda depois do `lint-staged` e barra o commit.
+- O `<afetado>^1` é o primeiro pai, então a receita serve também quando o afetado é um merge.
+- O `--3way` usa as versões inteiras do arquivo, e não só as linhas vizinhas: o patch encaixa mesmo
+  que um commit seguinte tenha mexido perto. Se ele parar em conflito (um commit seguinte mexeu nas
+  mesmas linhas), resolva no arquivo, rode `git add <arquivo-a-mais>` e siga do `git commit`.
+- O `HEAD~1`, depois do commit novo, é o commit de antes da correção: é de lá que a mudança volta.
+- As observações da receita de cima valem aqui: o `git stash` vazio, a formatação e o conflito no
+  `pop`.
 
 **Regra prática**: não salvar arquivos enquanto o commit roda, e conferir `git show --stat` depois
 de cada commit. Um segredo num arquivo intruso não chega a esse ponto: o gitleaks roda depois do

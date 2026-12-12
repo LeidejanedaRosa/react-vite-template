@@ -128,8 +128,8 @@ Documentação da stack tecnológica e decisões arquiteturais do template.
 
 **`pre-commit`:**
 
-1. `gitleaks git --staged` — bloqueia o commit se houver segredo no que está staged (falha se o gitleaks não estiver instalado)
-2. `pnpm exec lint-staged` — lint e formatação nos arquivos modificados
+1. `pnpm exec lint-staged` — lint e formatação nos arquivos modificados
+2. `gitleaks git --staged` — bloqueia o commit se houver segredo no que está staged, já com o que o lint-staged pôs no stage (falha se o gitleaks não estiver instalado)
 3. `pnpm run type-check` — verifica tipos TypeScript em todo o projeto
 
 **`pre-push`:**

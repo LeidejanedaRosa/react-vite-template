@@ -21,27 +21,59 @@ de propósito (ver [DECISIONS](DECISIONS.md), 2026-12-12).
 **Solução**, antes do push, quando o intruso está no **último** commit:
 
 ```bash
-git diff --cached --name-only                          # precisa sair vazio: nada mais em stage
-git restore --source=HEAD~1 --staged <arquivo-a-mais>  # volta o intruso, no stage, à versão anterior
-git commit --amend --no-edit                           # refaz o commit sem ele, com o hook
+git stash                                                         # guarda o seu trabalho, em stage e fora dele
+git restore --source=HEAD~1 --staged --worktree <arquivo-a-mais>  # volta o intruso à versão anterior
+git commit --amend --no-edit                                      # refaz o commit sem ele, com o hook
+git diff HEAD~1 HEAD -- <arquivo-a-mais>                          # precisa sair vazio: o intruso saiu
+git restore --source=HEAD@{1} --worktree <arquivo-a-mais>         # a mudança dele volta, fora do stage
+git stash pop --index                                             # devolve o seu trabalho, com o stage como estava
 ```
 
-- Se o primeiro comando listar arquivos, eles iriam junto no `--amend`. Tire do stage antes
-  (`git restore --staged <arquivo>`) e coloque de volta depois.
+- Por que voltar o intruso também no arquivo (`--worktree`) e não só no stage: com a mudança dele
+  fora do stage durante o hook, o `lint-staged` pode falhar com "Failed to restore unstaged
+  changes": a 17.7 recusa reaplicar a parte de fora quando ela fica perto do que uma tarefa formatou
+  (ver [DECISIONS](DECISIONS.md), 2026-12-12). O `HEAD@{1}` é o commit de antes do `--amend`, pelo
+  reflog: é de lá que a mudança volta.
+- Se o `git stash` disser `No local changes to save`, pule o último passo: o `pop` traria um stash
+  antigo. O `git stash` guarda o stage e o resto em separado, e o `--index` devolve cada um ao seu
+  lugar. Tirar os arquivos do stage com `git restore --staged` não serve: se a parte de fora mexe
+  nas mesmas linhas, a versão que estava em stage se perde.
+- Se o `git diff` mostrar só formatação, o hook formatou a versão anterior do intruso, que ainda não
+  seguia o Prettier: o `lint-staged` roda em tudo o que está em stage, e o intruso restaurado está.
+  É uma mudança só de formato e pode ficar no commit. A outra saída seria pular o hook, e o projeto
+  não pula.
 - O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
   outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
-- A sua mudança no intruso não se perde: continua no arquivo, fora do stage.
-- Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último).
-  Use o rebase interativo:
+- Se o `stash pop` der conflito, o stash continua guardado (`git stash list`). Resolva o conflito e
+  rode `git stash drop`.
 
-  ```bash
-  git rebase -i <commit-afetado>~1   # no editor, troque "pick" por "edit" na linha do afetado
-  git restore --source=HEAD~1 --staged <arquivo-a-mais>
-  git commit --amend --no-edit
-  git stash                          # o rebase não continua com mudança fora do stage
-  git rebase --continue
-  git stash pop                      # a sua mudança no intruso volta, fora do stage
-  ```
+Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último). Use o
+rebase interativo:
+
+```bash
+git stash                                          # o rebase só começa com tudo limpo
+git rebase -i --rebase-merges <commit-afetado>~1   # no editor, troque "pick" por "edit" na linha do afetado
+git restore --source=HEAD~1 --staged --worktree <arquivo-a-mais>
+git commit --amend --no-edit
+git diff HEAD~1 HEAD -- <arquivo-a-mais>           # precisa sair vazio
+git restore --source=HEAD@{1} --worktree <arquivo-a-mais>
+git stash                                          # o rebase não continua com mudança fora do stage
+git rebase --continue
+git stash pop                                      # a mudança no intruso volta, fora do stage
+git stash pop --index                              # o seu trabalho de antes, com o stage como estava
+```
+
+- Se o `rebase -i` não abrir o editor (ele recusa começar com mudança no arquivo), pare: os
+  comandos seguintes mexeriam no último commit, não no afetado. Rode `git status`, guarde o que
+  sobrou e comece de novo.
+- O `--rebase-merges` mantém os merges que estão no caminho. Sem ele, o Git refaz os commits em
+  linha e o merge some do histórico. Se o afetado for o próprio merge, a linha dele começa com
+  `merge`, que não aceita `edit`: acrescente uma linha só com `break` logo abaixo dela.
+- Se o `--continue` parar em conflito (um commit seguinte mexeu nas mesmas linhas do intruso),
+  resolva, rode `git add` e `git rebase --continue` de novo. Os `stash pop` vêm só depois de o
+  rebase terminar: com conflito aberto, eles falham.
+- As observações da receita de cima valem aqui: o primeiro `git stash` vazio, a formatação e o
+  conflito no `pop`.
 
 **Regra prática**: não salvar arquivos enquanto o commit roda, e conferir `git show --stat` depois
 de cada commit. Um segredo num arquivo intruso não chega a esse ponto: o gitleaks roda depois do

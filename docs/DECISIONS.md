@@ -4,6 +4,51 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — lint-staged 17.7, sem a trava da 17.6
+
+**Contexto**: a trava em `~17.5.1` (entrada de 2026-12-01) evitava um risco da 17.6: pôr no commit
+qualquer arquivo rastreado que mude durante o hook. Ao subir o faladoria-web para a 17.7.0, o
+CodeRabbit pediu para conferir se o stage era preservado, e o teste achou um risco do lado oposto,
+na própria 17.5.1: a [issue #1878](https://github.com/lint-staged/lint-staged/issues/1878). Num
+arquivo com parte em stage e parte fora, o patch da parte de fora era salvo sem contexto
+(`--unified=0`). Quando o Prettier mudava a contagem de linhas acima dela, a parte de fora voltava
+no lugar errado, e o hook saía com 0. A 17.7.0 corrigiu ancorando o patch com 3 linhas de contexto.
+
+Os dois riscos, reproduzidos com o mesmo `.lintstagedrc.json`:
+
+| Cenário                                                                  | 17.5.1                                     | 17.7.0                               |
+| ------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------------ |
+| Arquivo rastreado muda durante o hook (o editor salva)                   | fica fora do commit                        | **entra no commit**                  |
+| Parte em stage e parte fora; o Prettier quebra uma linha longa em várias | **linha de fora no meio do array**, exit 0 | o hook falha, avisa e não perde nada |
+
+O `--hide-unstaged` da 17.7.0 não evita o primeiro: o arquivo salvo durante o hook entrou do mesmo
+jeito.
+
+**Decisão**: `lint-staged` `^17.7.0`, e sai o `ignore >=17.6.0` do `dependabot.yml`.
+
+**Raciocínio**: os dois riscos são raros e nenhum perde trabalho. A diferença é onde o erro vai
+parar:
+
+```
+17.7  arquivo a mais no commit   →  aparece no git show --stat, no diff do PR e no CodeRabbit;
+                                    desfaz com --amend antes do push
+17.5  código fora do lugar na    →  só aparece se alguém rodar o type-check ou reparar no editor
+      cópia local
+```
+
+O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. Sem o `ignore`, os PRs
+de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na entrada de
+2026-12-10).
+
+**Alternativas rejeitadas**:
+
+- **Ficar na 17.5.1**: troca um erro visível no histórico por um erro silencioso na cópia local, e
+  mantém o Dependabot sem PR de segurança para o pacote.
+- **Cada repositório numa versão**: o template existe para os projetos nascerem com a decisão já
+  tomada; divergir dele no primeiro projeto que sobe a versão esvazia isso.
+
+---
+
 ## 2026-12-10 — Título do PR não é validado nos PRs do Dependabot
 
 **Contexto**: o PR #42, aberto pelo Dependabot em 2026-12-01 com a primeira rodada agrupada, ficou

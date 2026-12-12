@@ -39,6 +39,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Ainda na fila: TypeScript 7, `@vitejs/plugin-react` 6
 - ESLint 10 adiado: quebra o `eslint-plugin-react` (ver [DECISIONS](DECISIONS.md), 2026-11-24)
 - `lint-staged` 15 → 17.5 (`~17.5.1`): sai a árvore do `listr2`, do `execa` e do `micromatch` (36 pacotes a menos no lockfile); exige Node 22.22.1, coberto pelo mínimo 24. A 17.6 fica de fora, também no Dependabot: ela põe no commit qualquer arquivo rastreado que mude durante o hook (ver [DECISIONS](DECISIONS.md), 2026-12-01)
+- `lint-staged` 17.5 → 17.7 (`^17.7.0`) e fim do `ignore >=17.6.0` no Dependabot: a 17.5 devolvia a parte fora do stage no lugar errado quando o Prettier mudava a contagem de linhas (lint-staged#1878); a 17.7 corrige. Fica o risco da 17.6, o de um arquivo salvo durante o hook entrar no commit, que é visível na revisão (ver [DECISIONS](DECISIONS.md), 2026-12-12)
 
 ### 🔒 Segurança
 

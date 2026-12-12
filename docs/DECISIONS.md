@@ -37,13 +37,14 @@ parar:
 ```
 
 O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. Desfazer não é só um
-`--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso, só no stage, à
-versão do commit anterior (`git restore --source=HEAD~1 --staged <arquivo>`), e depois
-`git commit --amend --no-edit`. A mudança dele continua no arquivo, fora do stage. A receita
-completa (stage vazio antes, commit de merge, commit que não é o último) está no
-[TROUBLESHOOTING](TROUBLESHOOTING.md), "Commit levou um arquivo que não estava em stage". Sem o `ignore`, os PRs
-de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na entrada de
-2026-12-10).
+`--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso à versão do commit
+anterior (`git restore --source=HEAD~1 --staged --worktree <arquivo>`), depois `git commit --amend
+--no-edit`, e por fim a mudança dele volta ao arquivo, fora do stage, a partir do commit de antes do
+`--amend` (`git restore --source=HEAD@{1} --worktree <arquivo>`). A receita completa (trabalho em
+andamento, formatação, commit de merge, commit que não é o último) está no
+[TROUBLESHOOTING](TROUBLESHOOTING.md), "Commit levou um arquivo que não estava em stage". Sem o
+`ignore`, os PRs de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na
+entrada de 2026-12-10).
 
 **O caminho do segredo (achado pelo CodeRabbit no faladoria-web#114)**: as três revisões vêm
 depois do push. O `pre-commit` rodava o gitleaks **antes** do `lint-staged`, então um arquivo que

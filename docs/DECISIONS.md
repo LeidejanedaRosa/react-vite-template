@@ -40,6 +40,14 @@ O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. S
 de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na entrada de
 2026-12-10).
 
+**O caminho do segredo (achado pelo CodeRabbit no faladoria-web#114)**: as três revisões vêm
+depois do push. O `pre-commit` rodava o gitleaks **antes** do `lint-staged`, então um arquivo que
+entrava no stage pelo efeito da 17.6+ escapava da varredura local; o `pre-push` não varre nada, e
+o gitleaks do CI só roda com o segredo já no GitHub. Reproduzido com um token falso no formato
+`ghp_…`, escrito no `README.md` durante o hook: na ordem antiga, o gitleaks saiu com 0; com ele
+depois do `lint-staged`, achou o token e barrou o commit. O `pre-commit` passa a rodar
+`lint-staged` → gitleaks → type-check. O type-check não põe nada no stage, então fica por último.
+
 **Alternativas rejeitadas**:
 
 - **Ficar na 17.5.1**: troca um erro visível no histórico por um erro silencioso na cópia local, e

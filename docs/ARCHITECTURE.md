@@ -369,7 +369,7 @@ Threshold de 80% obrigatório. Cobertura mede o que foi testado, não o que func
 
 ### 5. Qualidade no commit, não no PR
 
-gitleaks + lint-staged + type-check no pre-commit garantem que segredo, código mal formatado ou com erro de tipo nunca chega ao repositório. O CI repete as mesmas verificações, porque o hook local pode não existir em outra máquina.
+lint-staged + gitleaks + type-check no pre-commit garantem que segredo, código mal formatado ou com erro de tipo nunca chega ao repositório. O CI repete as mesmas verificações, porque o hook local pode não existir em outra máquina.
 
 ### 6. Separação clara de contextos
 

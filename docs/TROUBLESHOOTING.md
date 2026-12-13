@@ -52,9 +52,17 @@ git stash pop --index                                             # devolve o se
   não pula.
 - O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
   outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
-- Se o `stash pop` falhar, o stash continua guardado (`git stash list`). Resolva e só rode
-  `git stash drop` depois de conferir, com `git diff --cached` e `git diff`, que o stage e o arquivo
-  voltaram como estavam: o `drop` apaga a única cópia.
+- Se o `stash pop` falhar, o stash continua guardado (`git stash list`) e nada se perdeu. Com
+  conflito marcado no arquivo, resolva e só rode `git stash drop` depois de conferir, com
+  `git diff --cached` e `git diff`, que o stage e o arquivo voltaram como estavam: o `drop` apaga a
+  única cópia.
+- Se o `pop` falhar sem marcar conflito ("conflicts in index. Try without --index."), quase sempre
+  o intruso tinha mudança sua em andamento (a segunda regra do início). Volte o arquivo ao commit
+  (`git restore --source=HEAD --worktree <arquivo-a-mais>`) e rode
+  `git stash branch recupera-trabalho`: ele cria uma branch no commit em que o stash foi feito e
+  devolve o stage e o arquivo exatamente como estavam, soltando o stash só se der certo. Dali,
+  trazer o trabalho para a sua branch é decisão sua, linha por linha, porque ele foi feito em cima
+  do intruso.
 - Se o `--amend` recusar porque o commit ficaria vazio (o intruso era a única mudança dele), o commit
   inteiro sobra. Tire-o e devolva a mudança ao arquivo: `git reset --soft HEAD~1`, depois
   `git restore --source=HEAD@{1} --worktree <arquivo-a-mais>` e `git stash pop --index`.

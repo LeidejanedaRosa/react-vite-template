@@ -52,8 +52,12 @@ git stash pop --index                                             # devolve o se
   não pula.
 - O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
   outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
-- Se o `stash pop` der conflito, o stash continua guardado (`git stash list`). Resolva o conflito e
-  rode `git stash drop`.
+- Se o `stash pop` falhar, o stash continua guardado (`git stash list`). Resolva e só rode
+  `git stash drop` depois de conferir, com `git diff --cached` e `git diff`, que o stage e o arquivo
+  voltaram como estavam: o `drop` apaga a única cópia.
+- Se o `--amend` recusar porque o commit ficaria vazio (o intruso era a única mudança dele), o commit
+  inteiro sobra. Tire-o e devolva a mudança ao arquivo: `git reset --soft HEAD~1`, depois
+  `git restore --source=HEAD@{1} --worktree <arquivo-a-mais>` e `git stash pop --index`.
 
 Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último). Em vez
 de reescrever o histórico, faça um commit novo que desfaz só a mudança do intruso:
@@ -62,7 +66,7 @@ de reescrever o histórico, faça um commit novo que desfaz só a mudança do in
 git stash                                                                    # guarda o seu trabalho, em stage e fora dele
 git diff <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz a mudança do afetado no arquivo
 git diff --cached                                                            # leia: precisa desfazer só o intruso
-git commit -m "revert: drop unintended <arquivo-a-mais> change"
+git commit -m "revert: drop unintended file change" -m "<arquivo-a-mais>"  # o caminho vai no corpo
 git restore --source=HEAD~1 --worktree <arquivo-a-mais>                      # a mudança dele volta, fora do stage
 git stash pop --index                                                        # devolve o seu trabalho, com o stage como estava
 ```
@@ -81,8 +85,10 @@ git stash pop --index                                                        # d
   que um commit seguinte tenha mexido perto. Se ele parar em conflito (um commit seguinte mexeu nas
   mesmas linhas), resolva no arquivo, rode `git add <arquivo-a-mais>` e siga do `git commit`.
 - O `HEAD~1`, depois do commit novo, é o commit de antes da correção: é de lá que a mudança volta.
-- As observações da receita de cima valem aqui: o `git stash` vazio, a formatação e o conflito no
-  `pop`.
+- O caminho do arquivo vai no corpo da mensagem (`-m` de novo), não no título: o commitlint limita o
+  título a 72 caracteres, e muitos caminhos de um projeto passam de 40.
+- As observações da receita de cima valem aqui: o `git stash` vazio, a formatação e o `pop` que
+  falha.
 
 **Regra prática**: não salvar arquivos enquanto o commit roda, e conferir `git show --stat` depois
 de cada commit. Um segredo num arquivo intruso não chega a esse ponto: o gitleaks roda depois do

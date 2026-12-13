@@ -52,6 +52,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🐛 Corrigido
 
+- `TROUBLESHOOTING`, "Commit levou um arquivo que não estava em stage": o commit de correção levava o caminho do arquivo no título e passava do limite de 72 com caminhos longos (agora o caminho vai no corpo); a receita passa a cobrir o `--amend` recusado por deixar o commit vazio e o `stash pop` que falha, com o `drop` só depois de conferir stage e arquivo
 - `pr-title.yml` pula os PRs do Dependabot: o título do PR agrupado ("chore(deps-dev): bump the minor-and-patch group across 1 directory with 7 updates (#42)", 87 caracteres) reprovava no limite de 72 e travava o merge. O título vem do `dependabot.yml`; job pulado conta como verde no check obrigatório (ver DECISIONS, 2026-12-10)
 - CI: o job de E2E roda na imagem oficial do Playwright (`mcr.microsoft.com/playwright`), sem o `apt` do `playwright install --with-deps`, que chegou a levar 30 minutos e a falhar. Um passo confere se a tag da imagem acompanha o `@playwright/test` do lockfile (ver DECISIONS, 2026-12-01)
 - `setup-github.mjs`: o 403 do ruleset em repositório privado no plano gratuito sai como "–", com um aviso de que a branch padrão ficou sem proteção, em vez de falhar o script toda vez (ver DECISIONS, 2026-12-01). As mensagens de erro do GitHub saem limpas, sem o JSON cru grudado no stderr

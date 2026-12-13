@@ -1,5 +1,9 @@
 echo "🔍 Rodando verificações pre-commit..."
 
+echo "📝 Checando lint e formatação..."
+pnpm exec lint-staged
+
+# Depois do lint-staged, não antes: ele pode pôr no stage um arquivo que mudou durante as tarefas.
 echo "🔐 Procurando segredos no que vai ser commitado..."
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "❌ gitleaks não encontrado. Instale: https://github.com/gitleaks/gitleaks#installing" >&2
@@ -11,9 +15,6 @@ if ! sh scripts/gitleaks-version-ok.sh "$gitleaks_version"; then
   exit 1
 fi
 gitleaks git --staged --redact --no-banner --verbose
-
-echo "📝 Checando lint e formatação..."
-pnpm exec lint-staged
 
 echo "🔷 Checando tipos TypeScript..."
 pnpm run type-check

@@ -305,7 +305,7 @@ react-vite-template/
 ├── .env.example                     # Modelo de variáveis (commitar)
 ├── .env.local                       # Variáveis locais (NÃO commitar)
 ├── .husky/
-│   ├── pre-commit                   # gitleaks + lint-staged + type-check
+│   ├── pre-commit                   # lint-staged + gitleaks + type-check
 │   ├── commit-msg                   # commitlint (Conventional Commits)
 │   └── pre-push                     # vitest run (pulado se o push só apaga branches)
 ├── .lintstagedrc.json
@@ -940,9 +940,9 @@ Configuração com **3 contextos separados** — código fonte, testes unitário
 
 ### Git Hooks (Husky + lint-staged)
 
-**`git commit`** — executa gitleaks + lint-staged + type-check.
+**`git commit`** — executa lint-staged + gitleaks + type-check.
 
-Primeiro, `gitleaks git --staged` procura segredos (chave de API, token) no que está sendo commitado e bloqueia o commit se achar, mostrando arquivo e linha com o valor escondido. Sem o gitleaks instalado o commit falha com o link de instalação, em vez de pular a verificação em silêncio. Com gitleaks anterior à 8.20 também falha: até a 8.19, o `--staged` é ignorado e só o histórico é varrido, então um segredo novo passaria como "tudo limpo". A checagem fica em `scripts/gitleaks-version-ok.sh` (com testes): compara por versão (`sort -V`, para 8.9.0 não parecer mais nova que 8.20.0) e recusa saída que não é número, como a de um build sem versão. Depois:
+Primeiro, o lint-staged corrige e formata os arquivos em stage:
 
 ```
 .lintstagedrc.json
@@ -950,7 +950,9 @@ Primeiro, `gitleaks git --staged` procura segredos (chave de API, token) no que 
 └── *.{json,md,mdx,css,html,yml,yaml}     → prettier --write
 ```
 
-Após lint-staged, o hook executa `pnpm type-check` para garantir que tipos TypeScript estejam corretos.
+Depois, `gitleaks git --staged` procura segredos (chave de API, token) no que está sendo commitado e bloqueia o commit se achar, mostrando arquivo e linha com o valor escondido. Sem o gitleaks instalado o commit falha com o link de instalação, em vez de pular a verificação em silêncio. Com gitleaks anterior à 8.20 também falha: até a 8.19, o `--staged` é ignorado e só o histórico é varrido, então um segredo novo passaria como "tudo limpo". A checagem fica em `scripts/gitleaks-version-ok.sh` (com testes): compara por versão (`sort -V`, para 8.9.0 não parecer mais nova que 8.20.0) e recusa saída que não é número, como a de um build sem versão. Ele vem depois do lint-staged, não antes, porque desde a 17.6 o lint-staged pode pôr no stage um arquivo que mudou durante o hook; varrido antes, esse arquivo escaparia (ver `docs/DECISIONS.md`, 2026-12-12).
+
+Por fim, o hook executa `pnpm type-check` para garantir que tipos TypeScript estejam corretos.
 
 **Mensagem do commit** (`commit-msg`) — o commitlint barra mensagem fora do [Conventional Commits](https://www.conventionalcommits.org/): sem tipo, tipo ou assunto com maiúscula, ponto no final ou primeira linha acima de 72 caracteres (o título do PR vira a mensagem do merge commit, e o GitHub corta em 72). Mensagens de merge e revert geradas pelo git passam no hook, mas não no título do PR (`commitlint.pr-title.config.js`). Regras em `commitlint.config.js`.
 

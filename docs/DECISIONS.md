@@ -4,6 +4,65 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — lint-staged 17.7, sem a trava da 17.6
+
+**Contexto**: a trava em `~17.5.1` (entrada de 2026-12-01) evitava um risco da 17.6: pôr no commit
+qualquer arquivo rastreado que mude durante o hook. Ao subir o faladoria-web para a 17.7.0, o
+CodeRabbit pediu para conferir se o stage era preservado, e o teste achou um risco do lado oposto,
+na própria 17.5.1: a [issue #1878](https://github.com/lint-staged/lint-staged/issues/1878). Num
+arquivo com parte em stage e parte fora, o patch da parte de fora era salvo sem contexto
+(`--unified=0`). Quando o Prettier mudava a contagem de linhas acima dela, a parte de fora voltava
+no lugar errado, e o hook saía com 0. A 17.7.0 corrigiu ancorando o patch com 3 linhas de contexto.
+
+Os dois riscos, reproduzidos com o mesmo `.lintstagedrc.json`:
+
+| Cenário                                                                  | 17.5.1                                     | 17.7.0                               |
+| ------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------------ |
+| Arquivo rastreado muda durante o hook (o editor salva)                   | fica fora do commit                        | **entra no commit**                  |
+| Parte em stage e parte fora; o Prettier quebra uma linha longa em várias | **linha de fora no meio do array**, exit 0 | o hook falha, avisa e não perde nada |
+
+O `--hide-unstaged` da 17.7.0 não evita o primeiro: o arquivo salvo durante o hook entrou do mesmo
+jeito.
+
+**Decisão**: `lint-staged` `^17.7.0`, e sai o `ignore >=17.6.0` do `dependabot.yml`.
+
+**Raciocínio**: os dois riscos são raros e nenhum perde trabalho. A diferença é onde o erro vai
+parar:
+
+```
+17.7  arquivo a mais no commit   →  aparece no git show --stat, no diff do PR e no CodeRabbit;
+                                    desfaz antes do push (ver abaixo)
+17.5  código fora do lugar na    →  só aparece se alguém rodar o type-check ou reparar no editor
+      cópia local
+```
+
+O primeiro passa por três revisões antes da `main`, e o segundo por nenhuma. Desfazer não é só um
+`--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso à versão do commit
+anterior (`git restore --source=HEAD~1 --staged --worktree <arquivo>`), depois `git commit --amend
+--no-edit`, e por fim a mudança dele volta ao arquivo, fora do stage, a partir do commit de antes do
+`--amend` (`git restore --source=HEAD@{1} --worktree <arquivo>`). A receita completa (trabalho em
+andamento, formatação, commit de merge, commit que não é o último) está no
+[TROUBLESHOOTING](TROUBLESHOOTING.md), "Commit levou um arquivo que não estava em stage". Sem o
+`ignore`, os PRs de segurança do `lint-staged` voltam a ser abertos (era o custo registrado na
+entrada de 2026-12-10).
+
+**O caminho do segredo (achado pelo CodeRabbit no faladoria-web#114)**: as três revisões vêm
+depois do push. O `pre-commit` rodava o gitleaks **antes** do `lint-staged`, então um arquivo que
+entrava no stage pelo efeito da 17.6+ escapava da varredura local; o `pre-push` não varre nada, e
+o gitleaks do CI só roda com o segredo já no GitHub. Reproduzido com um token falso no formato
+`ghp_…`, escrito no `README.md` durante o hook: na ordem antiga, o gitleaks saiu com 0; com ele
+depois do `lint-staged`, achou o token e barrou o commit. O `pre-commit` passa a rodar
+`lint-staged` → gitleaks → type-check. O type-check não põe nada no stage, então fica por último.
+
+**Alternativas rejeitadas**:
+
+- **Ficar na 17.5.1**: troca um erro visível no histórico por um erro silencioso na cópia local, e
+  mantém o Dependabot sem PR de segurança para o pacote.
+- **Cada repositório numa versão**: o template existe para os projetos nascerem com a decisão já
+  tomada; divergir dele no primeiro projeto que sobe a versão esvazia isso.
+
+---
+
 ## 2026-12-10 — Título do PR não é validado nos PRs do Dependabot
 
 **Contexto**: o PR #42, aberto pelo Dependabot em 2026-12-01 com a primeira rodada agrupada, ficou

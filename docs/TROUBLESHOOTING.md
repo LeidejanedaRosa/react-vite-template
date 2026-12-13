@@ -18,7 +18,15 @@ em stage. O hook passou sem aviso.
 arquivo rastreado que mudou durante as tarefas, não só dos que estavam em stage. É um risco aceito
 de propósito (ver [DECISIONS](DECISIONS.md), 2026-12-12).
 
-**Solução**, antes do push, quando o intruso está no **último** commit:
+**Solução**, antes do push. Duas regras valem para as duas receitas abaixo:
+
+- se um comando falhar (o hook recusar o commit, por exemplo), pare e resolva antes de seguir: os
+  passos seguintes contam que o anterior deu certo;
+- se o próprio intruso tiver mudança sua em andamento, além da que entrou no commit, termine e
+  commite essa mudança antes de começar. Senão o `pop` final recusa, porque a receita já mexeu no
+  arquivo. Nada se perde (o stash continua guardado), mas desfazer à mão dá mais trabalho.
+
+Quando o intruso está no **último** commit:
 
 ```bash
 git stash                                                         # guarda o seu trabalho, em stage e fora dele
@@ -52,9 +60,9 @@ de reescrever o histórico, faça um commit novo que desfaz só a mudança do in
 
 ```bash
 git stash                                                                    # guarda o seu trabalho, em stage e fora dele
-git diff <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz só a mudança do intruso
+git diff <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz a mudança do afetado no arquivo
+git diff --cached                                                            # leia: precisa desfazer só o intruso
 git commit -m "revert: drop unintended <arquivo-a-mais> change"
-git diff --stat HEAD~1 HEAD                                                  # precisa listar só o intruso
 git restore --source=HEAD~1 --worktree <arquivo-a-mais>                      # a mudança dele volta, fora do stage
 git stash pop --index                                                        # devolve o seu trabalho, com o stage como estava
 ```
@@ -63,7 +71,12 @@ git stash pop --index                                                        # d
   merge (um arquivo novo, uma resolução de conflito) some, mesmo com `--rebase-merges`. O commit
   novo não reescreve nada: o intruso continua no histórico da branch, mas sai do resultado. Um
   segredo não chega a esse ponto, porque o gitleaks roda depois do `lint-staged` e barra o commit.
-- O `<afetado>^1` é o primeiro pai, então a receita serve também quando o afetado é um merge.
+- O patch desfaz **tudo** o que o afetado mudou no arquivo, não só o intruso. Por isso o
+  `git diff --cached` vem antes do commit. Ele pode mostrar mais do que o intruso em dois casos:
+  quando o afetado é um merge (o `<afetado>^1` é o primeiro pai, e a diferença inclui o que veio do
+  outro lado) e quando um commit seguinte pôs de novo o mesmo valor que o intruso tinha posto. Se
+  aparecer algo além do intruso, devolva essa parte no arquivo e no stage (`git add -p`) antes de
+  commitar.
 - O `--3way` usa as versões inteiras do arquivo, e não só as linhas vizinhas: o patch encaixa mesmo
   que um commit seguinte tenha mexido perto. Se ele parar em conflito (um commit seguinte mexeu nas
   mesmas linhas), resolva no arquivo, rode `git add <arquivo-a-mais>` e siga do `git commit`.

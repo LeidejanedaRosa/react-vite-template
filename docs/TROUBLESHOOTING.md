@@ -64,7 +64,7 @@ de reescrever o histórico, faça um commit novo que desfaz só a mudança do in
 
 ```bash
 git stash                                                                    # guarda o seu trabalho, em stage e fora dele
-git diff <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz a mudança do afetado no arquivo
+git diff --binary <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz a mudança do afetado no arquivo
 git diff --cached                                                            # leia: precisa desfazer só o intruso
 git commit -m "revert: drop unintended file change" -m "<arquivo-a-mais>"  # o caminho vai no corpo
 git restore --source=HEAD~1 --worktree <arquivo-a-mais>                      # a mudança dele volta, fora do stage
@@ -73,8 +73,13 @@ git stash pop --index                                                        # d
 
 - Por que não `rebase -i`: ele refaz os merges do caminho do zero, e o que existia só no commit de
   merge (um arquivo novo, uma resolução de conflito) some, mesmo com `--rebase-merges`. O commit
-  novo não reescreve nada: o intruso continua no histórico da branch, mas sai do resultado. Um
-  segredo não chega a esse ponto, porque o gitleaks roda depois do `lint-staged` e barra o commit.
+  novo não reescreve nada: o intruso continua no histórico da branch, mas sai do resultado.
+- Por isso esta receita não serve para segredo. O gitleaks roda depois do `lint-staged` e barra os
+  segredos que as regras dele reconhecem, mas um formato que ele não conhece passa. Se o intruso
+  pode ter levado um segredo, trate a credencial como vazada: revogue e gere outra. Tirar do
+  histórico não basta, porque quem já viu o commit (ou o remoto, depois do push) continua com ela.
+- O `--binary` faz o `git diff` gerar um patch que o `git apply` consegue desfazer também num
+  arquivo binário; sem ele, a receita falha com "cannot apply binary patch".
 - O patch desfaz **tudo** o que o afetado mudou no arquivo, não só o intruso. Por isso o
   `git diff --cached` vem antes do commit. Ele pode mostrar mais do que o intruso em dois casos:
   quando o afetado é um merge (o `<afetado>^1` é o primeiro pai, e a diferença inclui o que veio do
@@ -91,8 +96,8 @@ git stash pop --index                                                        # d
   falha.
 
 **Regra prática**: não salvar arquivos enquanto o commit roda, e conferir `git show --stat` depois
-de cada commit. Um segredo num arquivo intruso não chega a esse ponto: o gitleaks roda depois do
-`lint-staged` e barra o commit.
+de cada commit. O gitleaks, que roda depois do `lint-staged`, barra no intruso os segredos que as
+regras dele reconhecem, não qualquer segredo (ver a Solução).
 
 ---
 

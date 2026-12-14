@@ -26,8 +26,11 @@ código errado de propósito. Ela vale com as duas versões do plugin, por isso 
 da atualização, e o PR do Dependabot fica só com a dependência. Conferido com o plugin 6.1.2: sem a
 marcação, 3 avisos; com ela, o `format:check` do repositório inteiro passa.
 
-Um exemplo novo de "import errado" nos docs precisa da mesma marcação; sem ela, o `format:check`
-do CI avisa.
+Um exemplo novo de "import errado" nos docs precisa da mesma marcação, e nada a exige: o
+`pre-commit` roda o `prettier --write` nos `.md` em stage (`.lintstagedrc.json`), então um exemplo
+sem marcação é reordenado e entra no commit já "formatado", e o `format:check` do CI não tem o que
+apontar. Quem escreve o exemplo põe a marcação, e quem revisa confere no diff se o bloco ❌ ficou
+onde estava.
 
 **Alternativas rejeitadas**:
 

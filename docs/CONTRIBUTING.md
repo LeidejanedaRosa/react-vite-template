@@ -281,6 +281,7 @@ import styles from './styles.module.css'
 
 #### Use Aliases
 
+<!-- prettier-ignore -->
 ```typescript
 // ❌ Evite imports relativos profundos
 import { Button } from '../../../components/ui/Button'

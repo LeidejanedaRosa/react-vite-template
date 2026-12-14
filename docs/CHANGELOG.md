@@ -32,6 +32,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🔄 Dependências
 
+- `@sentry/react` 8 → 11, movido de `devDependencies` para `dependencies` (roda em produção). O PR #56 do Dependabot foi recusado: o CI passava, mas não mostra a mudança de coleta de dados (ver Segurança)
 - Primeira rodada do Dependabot (PRs #15–#23), testada em conjunto numa branch só: cada PR passou no CI sozinho, mas a combinação nunca tinha sido testada
 - Actions: `checkout`, `setup-node` e `upload-artifact` → v7, `pnpm/action-setup` → v6 (runtime Node 24)
 - Ferramentas: TypeScript 5.9 → 6.0, `@vitejs/plugin-react` 4 → 5, `eslint-plugin-security` 3 → 4, `eslint-plugin-react-refresh` 0.4 → 0.5, `prettier-plugin-tailwindcss` 0.6 → 0.8
@@ -44,6 +45,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🔒 Segurança
 
+- Sentry 11 com a coleta de dados declarada (`DATA_COLLECTION` em `src/lib/sentry.ts`): sem IP, cookies, corpos HTTP nem variáveis locais, e com `satisfies ExhaustiveDataCollection`, que quebra o type-check quando o SDK trouxer uma categoria nova. Sem isso, o Sentry 11 coleta tudo por padrão (ver [DECISIONS](DECISIONS.md), 2026-12-14)
 - `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, crítico: injeção de comando no Windows ao executar `.bat`), só como dependência do `eslint`. Lockfile editado à mão: o `pnpm update` também trocava o `@babel/runtime`, sem relação com o alerta
 - `pnpm audit` de 82 alertas (1 crítico, 47 altos) para zero, todos em ferramentas de dev — `pnpm audit --prod` já estava limpo, nada chegava ao navegador
 - Dependências atualizadas dentro da versão principal (`pnpm update`, piso novo no `package.json`) e `@lhci/cli` 0.15 → 0.16, que trocou o `express` vulnerável (crítico, `proxy-addr`) e o `lighthouse` 12 → 13

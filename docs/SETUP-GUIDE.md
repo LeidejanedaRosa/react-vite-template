@@ -473,70 +473,29 @@ pnpm add -D lint-staged
 - Crie um novo projeto React
 - Copie o DSN fornecido
 
-#### 2. Instalar SDK do Sentry
+#### 2. A configuração já vem pronta
 
-```bash
-pnpm add @sentry/react
-```
+O template já traz o `@sentry/react` e a configuração em `src/lib/sentry.ts`, chamada pelo
+`main.tsx` só no build de produção. Ela inclui:
 
-#### 3. Configurar no projeto
+- as integrações de performance (`browserTracingIntegration`) e de Session Replay
+  (`replayIntegration`, com texto mascarado e mídia bloqueada);
+- as taxas de amostragem, por variável de ambiente;
+- o filtro de erros de extensões do navegador e de scripts externos;
+- a coleta de dados restritiva (`DATA_COLLECTION`): desde o Sentry 11, o que não for configurado é
+  coletado, inclusive IP, cookies e corpos de requisição (ver `docs/DECISIONS.md`, 2026-12-14).
 
-Arquivo: `src/main.tsx`
+Mude a configuração nesse arquivo, não crie outra: um `Sentry.init` sem o `dataCollection` volta a
+coletar dados pessoais por padrão.
 
-```typescript
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import * as Sentry from '@sentry/react'
-import App from './App'
-import './index.css'
-
-// Configurar Sentry apenas em produção
-if (import.meta.env.PROD) {
-  Sentry.init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || 'production',
-
-    // Performance Monitoring
-    tracesSampleRate: 1.0, // 100% em dev, reduzir em prod (ex: 0.1 = 10%)
-
-    // Session Replay (opcional)
-    replaysSessionSampleRate: 0.1, // 10% das sessões
-    replaysOnErrorSampleRate: 1.0, // 100% quando há erro
-
-    integrations: [
-      new Sentry.BrowserTracing(),
-      new Sentry.Replay({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
-    ],
-
-    // Filtrar erros irrelevantes
-    beforeSend(event, hint) {
-      // Ignorar erros de extensões do browser
-      if (event.exception?.values?.[0]?.value?.includes('extension')) {
-        return null
-      }
-      return event
-    },
-  })
-}
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-)
-```
-
-#### 4. Adicionar DSN no `.env.local`
+#### 3. Adicionar DSN no `.env.local`
 
 ```bash
 VITE_SENTRY_DSN=https://seu-dsn@sentry.io/projeto
 VITE_SENTRY_ENVIRONMENT=development
 ```
 
-#### 5. Testar Sentry
+#### 4. Testar Sentry
 
 ```typescript
 // Em algum componente, adicione um botão de teste:

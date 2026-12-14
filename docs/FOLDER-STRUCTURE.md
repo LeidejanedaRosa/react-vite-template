@@ -488,6 +488,7 @@ if (FEATURES.NEW_CHECKOUT) {
 
 Use aliases configurados em `tsconfig.json`:
 
+<!-- prettier-ignore -->
 ```typescript
 // ❌ Imports relativos
 import { Button } from '../../../components/ui/Button'

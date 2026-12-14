@@ -181,6 +181,7 @@ Já vem configurado, mas entenda as principais opções:
 
 **Como usar os aliases:**
 
+<!-- prettier-ignore -->
 ```typescript
 // ❌ Antes (ruim)
 import { Button } from '../../../components/Button'

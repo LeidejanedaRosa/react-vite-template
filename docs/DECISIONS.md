@@ -4,6 +4,46 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-14 — Exemplos de import nos docs fora do Prettier
+
+**Contexto**: o PR do Dependabot que leva o `@trivago/prettier-plugin-sort-imports` de 6.0.3 para
+6.1.2 (#52, depois #60) reprovou no `format:check`. A versão 6.1 passou a ordenar os imports
+também dentro dos blocos de código dos `.md`. Três docs têm um exemplo "❌ ruim / ✅ bom" num bloco
+só, e o `prettier --write` move o import ruim para baixo dos bons, invertendo o que o texto ensina:
+
+```
+antes                                      depois do --write (6.1.2)
+// ❌ Evite imports relativos profundos     // ❌ Evite imports relativos profundos
+import { Button } from '../../../...'      // ✅ Use aliases configurados
+// ✅ Use aliases configurados              import { Button } from '@/components/ui'
+import { Button } from '@/components/ui'                ...
+                                           import { Button } from '../../../...'
+```
+
+**Decisão**: `<!-- prettier-ignore -->` antes de cada um dos três blocos (`CONTRIBUTING.md`,
+`FOLDER-STRUCTURE.md`, `SETUP-GUIDE.md`). A marcação diz o que o bloco é: um exemplo que mostra o
+código errado de propósito. Ela vale com as duas versões do plugin, por isso entra na `main` antes
+da atualização, e o PR do Dependabot fica só com a dependência. Conferido com o plugin 6.1.2: sem a
+marcação, 3 avisos; com ela, o `format:check` do repositório inteiro passa.
+
+Um exemplo novo de "import errado" nos docs precisa da mesma marcação, e nada a exige: o
+`pre-commit` roda o `prettier --write` nos `.md` em stage (`.lintstagedrc.json`), então um exemplo
+sem marcação é reordenado e entra no commit já "formatado", e o `format:check` do CI não tem o que
+apontar. Quem escreve o exemplo põe a marcação, e quem revisa confere no diff se o bloco ❌ ficou
+onde estava.
+
+**Alternativas rejeitadas**:
+
+- Rodar o `prettier --write` nos três arquivos: passa no CI, mas os docs passam a ensinar o
+  contrário.
+- Tirar o plugin dos `.md` com `overrides`: valeria para todos os blocos de todos os docs,
+  inclusive os que devem seguir a ordem de imports do projeto. A marcação atinge só os exemplos
+  que mostram o errado.
+- Separar "❌" e "✅" em dois blocos: os exemplos perdem o contraste lado a lado, e um bloco ❌ com
+  imports fora de ordem continuaria precisando da marcação.
+
+---
+
 ## 2026-12-12 — lint-staged 17.7, sem a trava da 17.6
 
 **Contexto**: a trava em `~17.5.1` (entrada de 2026-12-01) evitava um risco da 17.6: pôr no commit

@@ -4,6 +4,57 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-14 — Sentry 8 → 11, com a coleta de dados declarada
+
+**Contexto**: o Dependabot abriu o PR #56 (`@sentry/react` 8.55 → 11). Lint, tipos, testes e build
+passavam, mas o guia de migração do Sentry 11 traz uma mudança de comportamento que o CI não vê: o
+`sendDefaultPii` deu lugar ao `dataCollection`, e o padrão inverteu. Na v10, o que não era
+configurado não era coletado; na v11, é.
+
+| Categoria                  | Sentry 8–10, padrão         | Sentry 11, sem configurar |
+| -------------------------- | --------------------------- | ------------------------- |
+| Dados do usuário (IP)      | não                         | sim                       |
+| Cookies                    | não                         | sim                       |
+| Corpo das requisições HTTP | não (só o tamanho)          | todos                     |
+| Cabeçalhos HTTP            | sim, sem os que identificam | sim, todos                |
+
+Para o template, seria coletar sem decidir. Para um filho como o faladoria-web, com relatos de
+saúde de usuários do SUS (dado sensível na LGPD), seria mandar esses relatos ao Sentry no corpo das
+requisições. O PR #56 foi recusado e a atualização feita aqui.
+
+**Decisão**:
+
+- `@sentry/react` 11, em `dependencies`: estava em `devDependencies`, mas roda em produção.
+- `DATA_COLLECTION` em `src/lib/sentry.ts`, com **todas** as categorias restritivas, inclusive as de
+  servidor (`genAI`, `mcp`, `databaseQueryData`, `queues`) que o navegador não usa hoje: se um filho
+  ligar uma integração dessas, ela já nasce sem coletar. Os cabeçalhos e a query string seguem a
+  lista de chaves que identificam (`forwarded`, `-ip`, `remote-`, `via`, `-user`) que o guia indica
+  para manter o comportamento da v10. `stackFrameVariables` desligado: variável local pode conter
+  dado do usuário.
+- `satisfies ExhaustiveDataCollection`: o tipo do próprio Sentry exige todas as chaves. Uma versão
+  nova que traga uma categoria quebra o `type-check` até alguém decidir sobre ela, em vez de ela
+  nascer coletando. Conferido: sem a chave `mcp`, o `type-check` falha; com uma chave inventada,
+  também.
+- Testes de regra: o `init` recebe o `DATA_COLLECTION`; usuário, cookies, corpos e variáveis
+  locais desligados; as chaves que identificam fora de cabeçalhos e query string; e nenhuma
+  categoria ligada por inteiro (`true`), percorrendo a configuração toda. Cada um foi conferido
+  ligando a categoria correspondente e vendo o teste falhar.
+
+O resto da migração não afeta o template: as APIs usadas (`init`, `browserTracingIntegration`,
+`replayIntegration`, `withScope`, `captureException`) continuam, e o mínimo de React subiu para o 17
+(o template usa o 19). O tamanho baixado ficou igual (81,90 → 81,94 kB gzip): o Sentry 11 dividiu o
+código entre os chunks de outro jeito. O `SETUP-GUIDE.md` deixou de repetir a configuração (estava
+na API do Sentry 7, com `new Sentry.Replay()`) e passou a apontar para o `src/lib/sentry.ts`.
+
+**Alternativas rejeitadas**:
+
+- Mergear o #56 como veio: o CI verde não mostra a mudança de coleta.
+- Configurar só as categorias do navegador: uma integração nova num filho cairia no padrão
+  permissivo sem ninguém notar.
+- Ficar no Sentry 8: adia a decisão e acumula três majors para a próxima vez.
+
+---
+
 ## 2026-12-14 — Exemplos de import nos docs fora do Prettier
 
 **Contexto**: o PR do Dependabot que leva o `@trivago/prettier-plugin-sort-imports` de 6.0.3 para

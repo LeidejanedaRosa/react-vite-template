@@ -100,7 +100,7 @@ jobs:
     # `playwright install --with-deps`, que chegou a levar 30 minutos. A tag acompanha a versão
     # do @playwright/test no pnpm-lock.yaml.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # UID do usuário do runner, dono do workspace montado; como root, o Firefox não abre.
       options: --user 1001
     steps:

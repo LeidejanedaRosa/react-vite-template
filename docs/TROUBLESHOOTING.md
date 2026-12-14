@@ -57,12 +57,14 @@ git stash pop --index                                             # devolve o se
   `git diff --cached` e `git diff`, que o stage e o arquivo voltaram como estavam: o `drop` apaga a
   única cópia.
 - Se o `pop` falhar sem marcar conflito ("conflicts in index. Try without --index."), quase sempre
-  o intruso tinha mudança sua em andamento (a segunda regra do início). Volte o arquivo ao commit
+  o intruso tinha mudança sua em andamento (a segunda regra do início). Guarde antes uma cópia do
+  arquivo (`cp <arquivo-a-mais> <arquivo-a-mais>.bak`): o que você editou nele depois do
+  `git stash` não está no stash nem em commit, e o passo seguinte apaga. Volte o arquivo ao commit
   (`git restore --source=HEAD --worktree <arquivo-a-mais>`) e rode
   `git stash branch recupera-trabalho`: ele cria uma branch no commit em que o stash foi feito e
   devolve o stage e o arquivo exatamente como estavam, soltando o stash só se der certo. Dali,
   trazer o trabalho para a sua branch é decisão sua, linha por linha, porque ele foi feito em cima
-  do intruso.
+  do intruso. A cópia `.bak` fica fora do Git: tire dela o que precisar e apague.
 - Se o `--amend` recusar porque o commit ficaria vazio (o intruso era a única mudança dele), o commit
   inteiro sobra. Tire-o e devolva a mudança ao arquivo: `git reset --soft HEAD~1`, depois
   `git restore --source=HEAD@{1} --worktree <arquivo-a-mais>` e `git stash pop --index`.

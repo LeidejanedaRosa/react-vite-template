@@ -36,6 +36,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@sentry/react": "^11.26.0",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -49,7 +50,6 @@
     "@eslint/js": "^9.39.5",
     "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.66.0",
-    "@sentry/react": "^8.55.2",
     "@sentry/vite-plugin": "^5.4.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^6.9.1",

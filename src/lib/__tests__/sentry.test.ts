@@ -56,6 +56,54 @@ describe('initSentry', () => {
     )
   })
 
+  it('sends the restrictive dataCollection to Sentry.init', async () => {
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
+    const { initSentry, DATA_COLLECTION } = await import('../sentry')
+    initSentry()
+
+    expect(mockInit).toHaveBeenCalledWith(
+      expect.objectContaining({ dataCollection: DATA_COLLECTION })
+    )
+  })
+
+  it('collects no personal data: user, cookies, HTTP bodies and local variables are off', async () => {
+    const { DATA_COLLECTION } = await import('../sentry')
+
+    expect(DATA_COLLECTION.userInfo).toBe(false)
+    expect(DATA_COLLECTION.cookies).toBe(false)
+    expect(DATA_COLLECTION.httpBodies).toEqual([])
+    expect(DATA_COLLECTION.stackFrameVariables).toBe(false)
+  })
+
+  it('strips identifying keys from HTTP headers and query params', async () => {
+    const { DATA_COLLECTION } = await import('../sentry')
+    const identifying = ['forwarded', '-ip', 'remote-', 'via', '-user']
+
+    for (const rule of [
+      DATA_COLLECTION.httpHeaders.request,
+      DATA_COLLECTION.httpHeaders.response,
+      DATA_COLLECTION.urlQueryParams,
+    ]) {
+      expect(rule.deny).toEqual(expect.arrayContaining(identifying))
+    }
+  })
+
+  it('turns no data category fully on', async () => {
+    const { DATA_COLLECTION } = await import('../sentry')
+    const fullyOn: string[] = []
+    const walk = (value: unknown, path: string) => {
+      if (value === true) fullyOn.push(path)
+      else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [key, child] of Object.entries(value)) {
+          walk(child, path ? `${path}.${key}` : key)
+        }
+      }
+    }
+    walk(DATA_COLLECTION, '')
+
+    expect(fullyOn).toEqual([])
+  })
+
   it('registers browserTracing and replay integrations', async () => {
     vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
     const { initSentry } = await import('../sentry')

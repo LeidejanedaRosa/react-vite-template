@@ -1,4 +1,27 @@
 import * as Sentry from '@sentry/react'
+import type { ExhaustiveDataCollection } from '@sentry/react'
+
+const IDENTIFYING_KEYS = {
+  deny: ['forwarded', '-ip', 'remote-', 'via', '-user'],
+}
+
+// Desde o Sentry 11, o que não for configurado aqui é coletado (IP, cookies, corpos HTTP).
+// O `satisfies` faz o type-check falhar quando uma versão nova trouxer uma categoria, para
+// ela ser decidida antes de começar a ser coletada.
+export const DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: IDENTIFYING_KEYS, response: IDENTIFYING_KEYS },
+  httpBodies: [],
+  urlQueryParams: IDENTIFYING_KEYS,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+  frameContextLines: 5,
+} satisfies ExhaustiveDataCollection
 
 export function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN
@@ -17,6 +40,7 @@ export function initSentry() {
   Sentry.init({
     dsn,
     environment,
+    dataCollection: DATA_COLLECTION,
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration({

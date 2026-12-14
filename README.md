@@ -214,9 +214,9 @@ O template vem com componentes prontos para uso ou customização, organizados p
 
 ### Biblioteca (`src/lib/`)
 
-| Função         | Arquivo     | Descrição                                                                                                                                                                                             |
-| -------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initSentry()` | `sentry.ts` | Inicializa Sentry com `browserTracingIntegration` e `replayIntegration`. Filtra erros de extensões do browser e scripts externos (Google, Facebook, analytics). Configurado via variáveis de ambiente |
+| Função         | Arquivo     | Descrição                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `initSentry()` | `sentry.ts` | Inicializa Sentry com `browserTracingIntegration` e `replayIntegration`. Filtra erros de extensões do browser e scripts externos (Google, Facebook, analytics). Coleta de dados restritiva (`DATA_COLLECTION`): sem IP, cookies nem corpos HTTP; uma categoria nova do SDK quebra o type-check até ser decidida. Configurado via variáveis de ambiente |
 
 ---
 

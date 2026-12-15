@@ -6,6 +6,29 @@ Formato de cada entrada: título com o sintoma, **Data**, **Sintoma**, **Causa r
 
 ---
 
+## Teste passa mesmo com o defeito que ele deveria pegar (`window.location` trocado por outro teste)
+
+**Data**: 2026-12-15
+
+**Sintoma**: o teste novo do `ErrorBoundary` ("o relatório não leva a busca do endereço") passava
+também com o defeito de volta no código (`url: window.location.href` no contexto). A prova inversa
+não falhou.
+
+**Causa raiz**: um teste anterior do mesmo arquivo, o do botão "Recarregar página", trocava o
+`window.location` por `{ reload }` com `Object.defineProperty` e nunca devolvia o original. Daí em
+diante, `window.location.href` era `undefined` e o `history.replaceState` não mudava nada. O
+`JSON.stringify` descarta campos `undefined`, então o contexto nunca tinha a busca, com ou sem o
+defeito. O resultado dependia da ordem dos testes.
+
+**Solução**: o teste do botão passou a usar `vi.stubGlobal('location', { reload })`, e o arquivo
+ganhou `afterEach(() => vi.unstubAllGlobals())`, que devolve o original depois de cada teste.
+
+**Regra prática**: global trocado num teste (`window.location`, `navigator`, `matchMedia`) se troca
+com `vi.stubGlobal` ou `vi.spyOn`, que o Vitest sabe desfazer, nunca com `Object.defineProperty`
+solto. E todo teste novo passa pela prova inversa: um teste que nunca falhou não provou nada.
+
+---
+
 ## Commit levou um arquivo que não estava em stage
 
 **Data**: 2026-12-12

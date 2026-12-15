@@ -4,6 +4,31 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-15 — O `ErrorBoundary` não manda o endereço da página ao Sentry
+
+**Contexto**: no faladoria-web, o CodeRabbit apontou que o `DATA_COLLECTION` (entrada de
+2026-12-14) não cobre o que o nosso código põe no evento à mão. O `ErrorBoundary` gravava
+`window.location.href` no contexto `errorInfo`, com a query string inteira. Conferido lá com o SDK
+11.27.0 real, sem mock: `request.url` e os breadcrumbs de navegação saíram sem a query, o contexto
+saiu com ela. O template tinha a mesma linha, e todo filho herdaria o vazamento. Num filho com busca
+por nome ou e-mail no endereço, esse dado chegaria ao Sentry.
+
+**Decisão**: o campo `url` saiu do contexto, em vez de ter a query limpa: ele repetia o `request.url`,
+que o SDK já manda filtrado pelo `urlQueryParams`. O caminho do Sentry no `ErrorBoundary` perdeu o
+`/* v8 ignore */` e ganhou um teste: em produção, com `?busca=` no endereço, o erro é reportado e o
+contexto não leva a busca. Conferido nos dois sentidos: com o campo de volta o teste falha, e fora de
+produção (nada reportado) também.
+
+Regra para os filhos: dado posto à mão no Sentry (`setContext`, `setExtra`, `setTag`, `setUser`) não
+passa pelo `DATA_COLLECTION`. Quem acrescentar um desses decide ali mesmo o que pode ir.
+
+**Alternativas rejeitadas**:
+
+- Limpar a query e manter o campo: um campo duplicado é uma segunda porta para cuidar.
+- Filtrar os contextos no `beforeSend`: pegaria só os nomes de campo que alguém lembrasse de listar.
+
+---
+
 ## 2026-12-14 — Sentry 8 → 11, com a coleta de dados declarada
 
 **Contexto**: o Dependabot abriu o PR #56 (`@sentry/react` 8.55 → 11). Lint, tipos, testes e build

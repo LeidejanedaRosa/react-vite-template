@@ -44,7 +44,6 @@ class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // Em produção, enviar erro para o Sentry com contexto completo
-    /* v8 ignore start */
     if (import.meta.env.PROD) {
       Sentry.withScope(scope => {
         // Tags para facilitar filtragem no Sentry
@@ -56,7 +55,6 @@ class ErrorBoundary extends React.Component<
           componentStack: errorInfo.componentStack,
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
-          url: window.location.href,
         })
 
         // Nível do erro
@@ -66,7 +64,6 @@ class ErrorBoundary extends React.Component<
         Sentry.captureException(error)
       })
     }
-    /* v8 ignore stop */
 
     // Em desenvolvimento, log do erro para debugging
     /* v8 ignore start */

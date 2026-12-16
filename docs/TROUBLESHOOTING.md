@@ -23,9 +23,17 @@ defeito. O resultado dependia da ordem dos testes.
 **Solução**: o teste do botão passou a usar `vi.stubGlobal('location', { reload })`, e o arquivo
 ganhou `afterEach(() => vi.unstubAllGlobals())`, que devolve o original depois de cada teste.
 
-**Regra prática**: global trocado num teste (`window.location`, `navigator`, `matchMedia`) se troca
-com `vi.stubGlobal` ou `vi.spyOn`, que o Vitest sabe desfazer, nunca com `Object.defineProperty`
-solto. E todo teste novo passa pela prova inversa: um teste que nunca falhou não provou nada.
+**Regra prática**: global trocado num teste (como `window.location` ou `matchMedia`) se troca por
+uma ferramenta do Vitest que sabe desfazer a troca, nunca com `Object.defineProperty` solto. Cada
+uma tem o seu desfazer:
+
+```
+vi.stubGlobal('location', ...)      →  vi.unstubAllGlobals()
+vi.spyOn(window, 'matchMedia')      →  vi.restoreAllMocks() (ou mockRestore() no espião)
+```
+
+O `unstubAllGlobals` não desfaz espião, e o `restoreAllMocks` não desfaz `stubGlobal`. E todo teste
+novo passa pela prova inversa: um teste que nunca falhou não provou nada.
 
 ---
 

@@ -1,19 +1,21 @@
 import * as Sentry from '@sentry/react'
 import type { ExhaustiveDataCollection } from '@sentry/react'
 
-const IDENTIFYING_KEYS = {
+const IDENTIFYING_HEADERS = {
   deny: ['forwarded', '-ip', 'remote-', 'via', '-user'],
 }
 
 // Desde o Sentry 11, o que não for configurado aqui é coletado (IP, cookies, corpos HTTP).
+// A query string fica toda de fora: uma lista de chaves bloqueadas deixaria passar o parâmetro
+// novo que ninguém lembrou de listar (uma busca por nome ou e-mail, por exemplo).
 // O `satisfies` faz o type-check falhar quando uma versão nova trouxer uma categoria, para
 // ela ser decidida antes de começar a ser coletada.
 export const DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
-  httpHeaders: { request: IDENTIFYING_KEYS, response: IDENTIFYING_KEYS },
+  httpHeaders: { request: IDENTIFYING_HEADERS, response: IDENTIFYING_HEADERS },
   httpBodies: [],
-  urlQueryParams: IDENTIFYING_KEYS,
+  urlQueryParams: false,
   graphQL: { document: false, variables: false },
   genAI: { inputs: false, outputs: false },
   mcp: { inputs: false, outputs: false },

@@ -4,20 +4,35 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
-## 2026-12-15 — O `ErrorBoundary` não manda o endereço da página ao Sentry
+## 2026-12-15 — Endereço da página fora do Sentry: `ErrorBoundary` e `urlQueryParams: false`
 
 **Contexto**: no faladoria-web, o CodeRabbit apontou que o `DATA_COLLECTION` (entrada de
 2026-12-14) não cobre o que o nosso código põe no evento à mão. O `ErrorBoundary` gravava
-`window.location.href` no contexto `errorInfo`, com a query string inteira. Conferido lá com o SDK
-11.27.0 real, sem mock: `request.url` e os breadcrumbs de navegação saíram sem a query, o contexto
-saiu com ela. O template tinha a mesma linha, e todo filho herdaria o vazamento. Num filho com busca
-por nome ou e-mail no endereço, esse dado chegaria ao Sentry.
+`window.location.href` no contexto `errorInfo`, com a query string inteira. O template tinha a mesma
+linha. Ao trazer a correção, o CodeRabbit apontou um segundo caminho, desta vez do próprio SDK.
+Conferido com o SDK 11.27.0 real, sem mock, no endereço `/contas?busca=ana%40exemplo.com&client-ip=…`:
 
-**Decisão**: o campo `url` saiu do contexto, em vez de ter a query limpa: ele repetia o `request.url`,
-que o SDK já manda filtrado pelo `urlQueryParams`. O caminho do Sentry no `ErrorBoundary` perdeu o
-`/* v8 ignore */` e ganhou um teste: em produção, com `?busca=` no endereço, o erro é reportado e o
-contexto não leva a busca. Conferido nos dois sentidos: com o campo de volta o teste falha, e fora de
-produção (nada reportado) também.
+```
+config                             request.url e breadcrumbs        contexto errorInfo.url
+urlQueryParams: { deny: [...] }    ?busca=ana%40exemplo.com          a URL inteira
+(o template até aqui)              &client-ip=[Filtered]
+urlQueryParams: false              /contas, sem query                a URL inteira
+(o faladoria-web)
+```
+
+A lista de bloqueio troca só o valor das chaves que casam com um termo (`-ip`, `forwarded`...). A
+`busca` não casa com nenhum, e o nome ou e-mail digitado chegava ao Sentry por dois caminhos.
+
+**Decisão**:
+
+- `urlQueryParams: false`: nenhum parâmetro da URL vai ao Sentry. Origem e caminho continuam. Os
+  cabeçalhos seguem com a lista de chaves que identificam (`IDENTIFYING_HEADERS`).
+- O campo `url` saiu do contexto do `ErrorBoundary`, em vez de ter a query limpa: ele repetia o
+  `request.url`, que agora o SDK manda sem a query.
+- O caminho do Sentry no `ErrorBoundary` perdeu o `/* v8 ignore */` e ganhou um teste: em produção,
+  com `?busca=` no endereço, o erro é reportado e o contexto não leva a busca. Conferido nos dois
+  sentidos: com o campo de volta o teste falha, e fora de produção (nada reportado) também. O teste
+  do `DATA_COLLECTION` exige `urlQueryParams: false` e falha com a lista de bloqueio de volta.
 
 Regra para os filhos: dado posto à mão no Sentry (`setContext`, `setExtra`, `setTag`, `setUser`) não
 passa pelo `DATA_COLLECTION`. Quem acrescentar um desses decide ali mesmo o que pode ir.
@@ -26,6 +41,9 @@ passa pelo `DATA_COLLECTION`. Quem acrescentar um desses decide ali mesmo o que 
 
 - Limpar a query e manter o campo: um campo duplicado é uma segunda porta para cuidar.
 - Filtrar os contextos no `beforeSend`: pegaria só os nomes de campo que alguém lembrasse de listar.
+- Pôr `busca` na lista de bloqueio da query: cada filtro novo com dado pessoal teria de ser lembrado,
+  e o esquecimento vazaria em silêncio. Uma lista de permissão (`allow`) teria o mesmo custo de
+  manutenção, para um ganho pequeno: ver os parâmetros do filtro no relatório de erro.
 
 ---
 

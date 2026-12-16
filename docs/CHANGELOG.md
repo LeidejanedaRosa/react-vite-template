@@ -45,7 +45,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🔒 Segurança
 
-- `ErrorBoundary` deixa de pôr o endereço da página (`window.location.href`) no contexto enviado ao Sentry: dado posto à mão com `setContext` não passa pelo `DATA_COLLECTION`, e a query string, que pode ter nome ou e-mail, chegava inteira ao Sentry. O `request.url` do SDK já leva o endereço sem a query (ver [DECISIONS](DECISIONS.md), 2026-12-15)
+- Endereço da página fora do Sentry, em dois caminhos: `urlQueryParams` passa de lista de bloqueio para `false`, porque a lista só filtrava chaves como `-ip` e deixava passar uma `?busca=` com nome ou e-mail no `request.url` e nos breadcrumbs; e o `ErrorBoundary` deixa de pôr `window.location.href` no contexto, que não passa pelo `DATA_COLLECTION` (ver [DECISIONS](DECISIONS.md), 2026-12-15)
 - Sentry 11 com a coleta de dados declarada (`DATA_COLLECTION` em `src/lib/sentry.ts`): sem IP, cookies, corpos HTTP nem variáveis locais, e com `satisfies ExhaustiveDataCollection`, que quebra o type-check quando o SDK trouxer uma categoria nova. Sem isso, o Sentry 11 coleta tudo por padrão (ver [DECISIONS](DECISIONS.md), 2026-12-14)
 - `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, crítico: injeção de comando no Windows ao executar `.bat`), só como dependência do `eslint`. Lockfile editado à mão: o `pnpm update` também trocava o `@babel/runtime`, sem relação com o alerta
 - `pnpm audit` de 82 alertas (1 crítico, 47 altos) para zero, todos em ferramentas de dev — `pnpm audit --prod` já estava limpo, nada chegava ao navegador

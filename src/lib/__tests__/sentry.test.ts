@@ -66,23 +66,23 @@ describe('initSentry', () => {
     )
   })
 
-  it('collects no personal data: user, cookies, HTTP bodies and local variables are off', async () => {
+  it('collects no personal data: user, cookies, HTTP bodies, query string and local variables are off', async () => {
     const { DATA_COLLECTION } = await import('../sentry')
 
     expect(DATA_COLLECTION.userInfo).toBe(false)
     expect(DATA_COLLECTION.cookies).toBe(false)
     expect(DATA_COLLECTION.httpBodies).toEqual([])
+    expect(DATA_COLLECTION.urlQueryParams).toBe(false)
     expect(DATA_COLLECTION.stackFrameVariables).toBe(false)
   })
 
-  it('strips identifying keys from HTTP headers and query params', async () => {
+  it('strips identifying keys from HTTP headers', async () => {
     const { DATA_COLLECTION } = await import('../sentry')
     const identifying = ['forwarded', '-ip', 'remote-', 'via', '-user']
 
     for (const rule of [
       DATA_COLLECTION.httpHeaders.request,
       DATA_COLLECTION.httpHeaders.response,
-      DATA_COLLECTION.urlQueryParams,
     ]) {
       expect(rule.deny).toEqual(expect.arrayContaining(identifying))
     }

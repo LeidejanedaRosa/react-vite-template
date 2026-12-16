@@ -1,18 +1,19 @@
 import { type ReactNode } from 'react'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Sentry from '@sentry/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { render, screen, userEvent } from '../../../test/test-utils'
 import ErrorBoundary from '../ErrorBoundary'
 
+const scope = {
+  setTag: vi.fn(),
+  setContext: vi.fn(),
+  setLevel: vi.fn(),
+}
+
 vi.mock('@sentry/react', () => ({
-  withScope: vi.fn((cb: (scope: unknown) => void) =>
-    cb({
-      setTag: vi.fn(),
-      setContext: vi.fn(),
-      setLevel: vi.fn(),
-    })
-  ),
+  withScope: vi.fn((cb: (s: typeof scope) => void) => cb(scope)),
   captureException: vi.fn(),
 }))
 
@@ -24,6 +25,10 @@ const ThrowError = ({ shouldThrow }: { shouldThrow: boolean }) => {
 describe('ErrorBoundary', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('renders children when there is no error', () => {
@@ -151,11 +156,7 @@ describe('ErrorBoundary', () => {
 
   it('reloads the page when the reload button is clicked', async () => {
     const reload = vi.fn()
-    Object.defineProperty(window, 'location', {
-      value: { reload },
-      writable: true,
-      configurable: true,
-    })
+    vi.stubGlobal('location', { reload })
     const user = userEvent.setup()
 
     render(
@@ -192,5 +193,30 @@ describe('ErrorBoundary', () => {
     await user.click(screen.getByRole('button', { name: 'Reset' }))
     // After reset the boundary tries to render children again
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
+  })
+
+  describe('error report', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      window.history.replaceState({}, '', '/')
+    })
+
+    it('reports the error without the address query, which can hold personal data', () => {
+      vi.stubEnv('PROD', true)
+      window.history.replaceState({}, '', '/contas?busca=ana%40exemplo.com')
+
+      render(
+        <ErrorBoundary>
+          <ThrowError shouldThrow />
+        </ErrorBoundary>
+      )
+
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Test error' })
+      )
+      const contexts = JSON.stringify(scope.setContext.mock.calls)
+      expect(contexts).not.toContain('busca')
+      expect(contexts).not.toContain('exemplo.com')
+    })
   })
 })

@@ -45,6 +45,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🔒 Segurança
 
+- Endereço da página fora do Sentry, em dois caminhos: `urlQueryParams` passa de lista de bloqueio para `false`, porque a lista só filtrava chaves como `-ip` e deixava passar uma `?busca=` com nome ou e-mail no `request.url` e nos breadcrumbs; e o `ErrorBoundary` deixa de pôr `window.location.href` no contexto, que não passa pelo `DATA_COLLECTION` (ver [DECISIONS](DECISIONS.md), 2026-12-15)
 - Sentry 11 com a coleta de dados declarada (`DATA_COLLECTION` em `src/lib/sentry.ts`): sem IP, cookies, corpos HTTP nem variáveis locais, e com `satisfies ExhaustiveDataCollection`, que quebra o type-check quando o SDK trouxer uma categoria nova. Sem isso, o Sentry 11 coleta tudo por padrão (ver [DECISIONS](DECISIONS.md), 2026-12-14)
 - `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, crítico: injeção de comando no Windows ao executar `.bat`), só como dependência do `eslint`. Lockfile editado à mão: o `pnpm update` também trocava o `@babel/runtime`, sem relação com o alerta
 - `pnpm audit` de 82 alertas (1 crítico, 47 altos) para zero, todos em ferramentas de dev — `pnpm audit --prod` já estava limpo, nada chegava ao navegador
@@ -54,6 +55,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 🐛 Corrigido
 
+- Teste do botão "Recarregar página" do `ErrorBoundary` trocava o `window.location` sem devolver o original, e os testes seguintes viam `href` `undefined`. Agora usa `vi.stubGlobal`, desfeito no `afterEach` (ver [TROUBLESHOOTING](TROUBLESHOOTING.md))
 - Exemplos "❌ ruim / ✅ bom" de imports em `CONTRIBUTING.md`, `FOLDER-STRUCTURE.md` e `SETUP-GUIDE.md` ficam fora do Prettier (`<!-- prettier-ignore -->`): o `@trivago/prettier-plugin-sort-imports` 6.1 passou a ordenar imports dentro dos blocos de código dos `.md` e invertia os exemplos (ver [DECISIONS](DECISIONS.md), 2026-12-14)
 - `TROUBLESHOOTING`, "Commit levou um arquivo que não estava em stage": o commit de correção levava o caminho do arquivo no título e passava do limite de 72 com caminhos longos (agora o caminho vai no corpo); a receita passa a cobrir o `--amend` recusado por deixar o commit vazio e o `stash pop` que falha, com o `drop` só depois de conferir stage e arquivo. O `git diff` ganha `--binary`, para a receita desfazer também arquivo binário, e o texto deixa de dizer que o gitleaks barra qualquer segredo: ele barra os que as regras dele reconhecem, e um segredo que pode ter vazado pede revogar a credencial. Quando o `stash pop --index` falha sem marcar conflito, a receita aponta o `git stash branch`, que devolve o trabalho intacto numa branch nova
 - `pr-title.yml` pula os PRs do Dependabot: o título do PR agrupado ("chore(deps-dev): bump the minor-and-patch group across 1 directory with 7 updates (#42)", 87 caracteres) reprovava no limite de 72 e travava o merge. O título vem do `dependabot.yml`; job pulado conta como verde no check obrigatório (ver DECISIONS, 2026-12-10)

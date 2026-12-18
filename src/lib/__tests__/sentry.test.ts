@@ -208,16 +208,17 @@ describe('initSentry', () => {
       return mockInit.mock.calls[0][0].beforeSend
     }
 
-    const errorEvent = (value: string, filenames: string[]) => ({
-      exception: {
-        values: [
-          {
-            value,
-            stacktrace: { frames: filenames.map(filename => ({ filename })) },
-          },
-        ],
-      },
+    const exception = (value: string, filenames: string[]) => ({
+      value,
+      stacktrace: { frames: filenames.map(filename => ({ filename })) },
     })
+
+    const errorEvent = (value: string, filenames: string[]) => ({
+      exception: { values: [exception(value, filenames)] },
+    })
+
+    const APP = 'https://app.example.com/assets/index.js'
+    const GTM = 'https://www.googletagmanager.com/gtm.js'
 
     it.each([
       'chrome-extension://abc/content.js',
@@ -263,6 +264,36 @@ describe('initSentry', () => {
       ])
 
       expect(beforeSend(event)).toBe(event)
+    })
+
+    it('keeps app errors called by a third-party script', async () => {
+      const beforeSend = await getBeforeSend()
+      const event = errorEvent('TypeError', [GTM, APP])
+
+      expect(beforeSend(event)).toBe(event)
+    })
+
+    it('drops third-party errors called by app code', async () => {
+      const beforeSend = await getBeforeSend()
+
+      expect(beforeSend(errorEvent('TypeError', [APP, GTM]))).toBeNull()
+    })
+
+    it('judges a chained error by the thrown one, not by its cause', async () => {
+      const beforeSend = await getBeforeSend()
+      const appWithExternalCause = {
+        exception: {
+          values: [exception('cause', [GTM]), exception('thrown', [APP])],
+        },
+      }
+      const externalWithAppCause = {
+        exception: {
+          values: [exception('cause', [APP]), exception('thrown', [GTM])],
+        },
+      }
+
+      expect(beforeSend(appWithExternalCause)).toBe(appWithExternalCause)
+      expect(beforeSend(externalWithAppCause)).toBeNull()
     })
 
     it('keeps events without a stack trace', async () => {

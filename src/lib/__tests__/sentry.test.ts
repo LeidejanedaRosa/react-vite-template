@@ -116,100 +116,160 @@ describe('initSentry', () => {
     })
   })
 
-  it('beforeSend filters out browser extension errors', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
+  describe('sample rates', () => {
+    const RATES = {
+      tracesSampleRate: 'VITE_SENTRY_TRACES_SAMPLE_RATE',
+      replaysSessionSampleRate: 'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE',
+      replaysOnErrorSampleRate: 'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE',
+    } as const
 
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const event = {
-      exception: { values: [{ value: 'Error from chrome-extension://abc' }] },
+    const initWith = async (
+      rates: Partial<Record<keyof typeof RATES, string>>
+    ) => {
+      vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
+      for (const option of Object.keys(RATES) as (keyof typeof RATES)[])
+        vi.stubEnv(RATES[option], rates[option] ?? '')
+      const { initSentry } = await import('../sentry')
+      initSentry()
+      return mockInit.mock.calls[0][0]
     }
-    expect(beforeSend(event, {})).toBeNull()
-  })
 
-  it('beforeSend filters out errors from "extension" keyword', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
+    let warn: ReturnType<typeof vi.spyOn>
 
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const event = {
-      exception: { values: [{ value: 'Error from browser extension' }] },
-    }
-    expect(beforeSend(event, {})).toBeNull()
-  })
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
 
-  it('beforeSend filters out errors from external scripts (google)', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
+    afterEach(() => {
+      warn.mockRestore()
+    })
 
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const error = new Error('Google error')
-    error.stack = 'Error\n    at https://google.com/script.js:1:1'
-    expect(beforeSend({}, { originalException: error })).toBeNull()
-  })
+    it('turns sampling off with 0, which is a rate and not a missing value', async () => {
+      expect(
+        await initWith({
+          tracesSampleRate: '0',
+          replaysSessionSampleRate: '0',
+          replaysOnErrorSampleRate: '0',
+        })
+      ).toEqual(
+        expect.objectContaining({
+          tracesSampleRate: 0,
+          replaysSessionSampleRate: 0,
+          replaysOnErrorSampleRate: 0,
+        })
+      )
+    })
 
-  it('beforeSend filters out errors from external scripts (facebook)', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
+    it('uses the configured rates', async () => {
+      expect(
+        await initWith({
+          tracesSampleRate: '0.5',
+          replaysSessionSampleRate: '0.2',
+          replaysOnErrorSampleRate: '0.8',
+        })
+      ).toEqual(
+        expect.objectContaining({
+          tracesSampleRate: 0.5,
+          replaysSessionSampleRate: 0.2,
+          replaysOnErrorSampleRate: 0.8,
+        })
+      )
+    })
 
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const error = new Error('Facebook error')
-    error.stack = 'Error\n    at https://facebook.com/fbevents.js:1:1'
-    expect(beforeSend({}, { originalException: error })).toBeNull()
-  })
+    it('uses the defaults, without a warning, when nothing is configured', async () => {
+      expect(await initWith({})).toEqual(
+        expect.objectContaining({
+          tracesSampleRate: 1,
+          replaysSessionSampleRate: 0.1,
+          replaysOnErrorSampleRate: 1,
+        })
+      )
+      expect(console.warn).not.toHaveBeenCalled()
+    })
 
-  it('beforeSend filters out errors from analytics scripts', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
-
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const error = new Error('Analytics error')
-    error.stack = 'Error\n    at https://cdn.analytics.com/track.js:1:1'
-    expect(beforeSend({}, { originalException: error })).toBeNull()
-  })
-
-  it('beforeSend allows legitimate app errors through', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
-
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const event = { exception: { values: [{ value: 'App error' }] } }
-    const error = new Error('App error')
-    error.stack = 'Error\n    at app.js:10:5'
-    expect(beforeSend(event, { originalException: error })).toBe(event)
-  })
-
-  it('uses custom sample rates from env vars', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    vi.stubEnv('VITE_SENTRY_TRACES_SAMPLE_RATE', '0.5')
-    vi.stubEnv('VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE', '0.2')
-    vi.stubEnv('VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE', '0.8')
-    const { initSentry } = await import('../sentry')
-    initSentry()
-
-    expect(mockInit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tracesSampleRate: 0.5,
-        replaysSessionSampleRate: 0.2,
-        replaysOnErrorSampleRate: 0.8,
-      })
+    it.each(['abc', '5', '-0.1'])(
+      'keeps the default and warns when the rate is %s, outside 0 to 1',
+      async value => {
+        expect(await initWith({ replaysSessionSampleRate: value })).toEqual(
+          expect.objectContaining({ replaysSessionSampleRate: 0.1 })
+        )
+        expect(console.warn).toHaveBeenCalledWith(
+          expect.stringContaining('VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE')
+        )
+      }
     )
   })
 
-  it('beforeSend allows events with non-Error exceptions through', async () => {
-    vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
-    const { initSentry } = await import('../sentry')
-    initSentry()
+  describe('beforeSend', () => {
+    const getBeforeSend = async () => {
+      vi.stubEnv('VITE_SENTRY_DSN', 'https://test@sentry.io/123')
+      const { initSentry } = await import('../sentry')
+      initSentry()
+      return mockInit.mock.calls[0][0].beforeSend
+    }
 
-    const { beforeSend } = mockInit.mock.calls[0][0]
-    const event = { exception: { values: [{ value: 'Some error' }] } }
-    // hint.originalException is not an Error instance
-    expect(beforeSend(event, { originalException: 'string error' })).toBe(event)
+    const errorEvent = (value: string, filenames: string[]) => ({
+      exception: {
+        values: [
+          {
+            value,
+            stacktrace: { frames: filenames.map(filename => ({ filename })) },
+          },
+        ],
+      },
+    })
+
+    it.each([
+      'chrome-extension://abc/content.js',
+      'moz-extension://abc/content.js',
+    ])('drops errors raised by a browser extension (%s)', async filename => {
+      const beforeSend = await getBeforeSend()
+
+      expect(beforeSend(errorEvent('TypeError', [filename]))).toBeNull()
+    })
+
+    it.each([
+      'https://www.googletagmanager.com/gtm.js',
+      'https://connect.facebook.net/en_US/fbevents.js',
+      'https://www.google-analytics.com/analytics.js',
+    ])('drops errors raised by a third-party script (%s)', async filename => {
+      const beforeSend = await getBeforeSend()
+
+      expect(beforeSend(errorEvent('TypeError', [filename]))).toBeNull()
+    })
+
+    it('keeps app errors whose message mentions "extension"', async () => {
+      const beforeSend = await getBeforeSend()
+      const event = errorEvent('File extension not allowed', [
+        'https://app.example.com/assets/index.js',
+      ])
+
+      expect(beforeSend(event)).toBe(event)
+    })
+
+    it('keeps app errors from code named after a third party', async () => {
+      const beforeSend = await getBeforeSend()
+      const event = errorEvent('Map failed to load', [
+        'https://app.example.com/assets/loadGoogleMaps.js',
+      ])
+
+      expect(beforeSend(event)).toBe(event)
+    })
+
+    it('keeps errors from a host that only contains a third-party name', async () => {
+      const beforeSend = await getBeforeSend()
+      const event = errorEvent('TypeError', [
+        'https://notfacebook.com/assets/index.js',
+      ])
+
+      expect(beforeSend(event)).toBe(event)
+    })
+
+    it('keeps events without a stack trace', async () => {
+      const beforeSend = await getBeforeSend()
+      const event = { message: 'Some message' }
+
+      expect(beforeSend(event)).toBe(event)
+    })
   })
 })

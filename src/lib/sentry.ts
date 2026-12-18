@@ -69,6 +69,10 @@ function sampleRate(variable: SampleRateVariable, fallback: number): number {
   return fallback
 }
 
+const isOutsideApp = (filename: string) =>
+  BROWSER_EXTENSION_SCHEMES.some(scheme => filename.startsWith(scheme)) ||
+  isExternalOrigin(filename)
+
 export function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN
   const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT || 'production'
@@ -106,18 +110,19 @@ export function initSentry() {
     ),
 
     // Descarta o que não é erro do app: extensões do navegador e scripts de terceiros. Decide
-    // pelo arquivo de cada frame da pilha, não por palavras na mensagem, para não descartar um
-    // erro do app que só mencione "extension" ou "google".
+    // pelo arquivo do frame que lançou o erro, não por palavras na mensagem, para não descartar
+    // um erro do app que só mencione "extension" ou "google". O Sentry ordena da causa para o
+    // erro lançado e, na pilha, de quem chamou para quem lançou: vale o último de cada lista.
+    // Assim um erro do app chamado por um script externo, ou com causa externa, chega ao Sentry.
     beforeSend(event) {
-      const frames = event.exception?.values?.[0]?.stacktrace?.frames ?? []
+      const values = event.exception?.values ?? []
+      const frames = values[values.length - 1]?.stacktrace?.frames ?? []
       const filenames = frames.flatMap(frame =>
         frame.filename ? [frame.filename] : []
       )
+      const origin = filenames[filenames.length - 1]
 
-      const isBrowserExtension = filenames.some(filename =>
-        BROWSER_EXTENSION_SCHEMES.some(scheme => filename.startsWith(scheme))
-      )
-      if (isBrowserExtension || filenames.some(isExternalOrigin)) return null
+      if (origin && isOutsideApp(origin)) return null
 
       return event
     },

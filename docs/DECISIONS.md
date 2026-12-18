@@ -4,6 +4,41 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-18 — Sentry: taxa 0 vale, e o filtro do `beforeSend` olha o arquivo de cada frame
+
+**Contexto**: o faladoria-web corrigiu dois defeitos no `sentry.ts` dele (DECISIONS de lá,
+2026-12-11), e a regra é que melhoria achada num projeto volta para o template. No template, os
+dois continuavam:
+
+```
+trecho                              o que acontecia
+Number(env) || 1.0                  taxa 0 ("não amostrar") virava 1.0: tracing em 100%
+value.includes('extension')         "File extension not allowed" era descartado
+stack.includes('google')            erro do app em loadGoogleMaps.js era descartado
+```
+
+**Decisão**:
+
+- `sampleRate(variável, padrão)`: vazio usa o padrão; um número de 0 a 1 é usado como veio,
+  inclusive o 0; qualquer outra coisa mantém o padrão e avisa no console com o nome da variável.
+  Monitoramento mal configurado não derruba o app.
+- `beforeSend` decide pelo `filename` de cada frame da pilha: esquema de extensão
+  (`chrome-extension://`, `moz-extension://`) ou domínio de terceiro conhecido, comparado por
+  igualdade ou subdomínio (`connect.facebook.net` casa com `facebook.net`, `notfacebook.com` não).
+  A mensagem do erro não entra na decisão.
+- Testes de regra para cada defeito acima, mais o domínio que só contém o nome de um terceiro.
+  Prova inversa com cinco mutações (voltar ao `||`, filtrar por palavra na mensagem, tirar a checagem
+  de extensão, comparar domínio por "contém", aceitar só domínio exato): todas pegas.
+
+**Alternativas rejeitadas**:
+
+- Lista de terceiros maior (`analytics`, `ads`...): cada entrada genérica descarta erro legítimo de
+  quem tem esse nome no domínio. A lista cobre os scripts que um site comum carrega; um filho
+  acrescenta os dele.
+- Lançar erro com taxa inválida: o app quebraria por causa do próprio monitoramento.
+
+---
+
 ## 2026-12-15 — Endereço da página fora do Sentry: `ErrorBoundary` e `urlQueryParams: false`
 
 **Contexto**: no faladoria-web, o CodeRabbit apontou que o `DATA_COLLECTION` (entrada de

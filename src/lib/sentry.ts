@@ -25,6 +25,50 @@ export const DATA_COLLECTION = {
   frameContextLines: 5,
 } satisfies ExhaustiveDataCollection
 
+const BROWSER_EXTENSION_SCHEMES = ['chrome-extension://', 'moz-extension://']
+
+const EXTERNAL_SCRIPT_ORIGINS = [
+  'google-analytics.com',
+  'googletagmanager.com',
+  'doubleclick.net',
+  'facebook.com',
+  'facebook.net',
+]
+
+function isExternalOrigin(filename: string): boolean {
+  try {
+    const { hostname } = new URL(filename)
+    const host = hostname.toLowerCase()
+    return EXTERNAL_SCRIPT_ORIGINS.some(
+      origin => host === origin || host.endsWith('.' + origin)
+    )
+  } catch {
+    return false
+  }
+}
+
+type SampleRateVariable =
+  | 'VITE_SENTRY_TRACES_SAMPLE_RATE'
+  | 'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE'
+  | 'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE'
+
+/**
+ * Taxa de 0 a 1. O 0 é uma taxa ("não amostrar nada"), não um valor ausente: `Number(x) || padrão`
+ * transformava o 0 no padrão. Um valor fora de 0 a 1 mantém o padrão, com aviso, em vez de quebrar
+ * o app por causa do próprio monitoramento.
+ */
+function sampleRate(variable: SampleRateVariable, fallback: number): number {
+  const raw = import.meta.env[variable]
+  if (raw === undefined || raw.trim() === '') return fallback
+  const rate = Number(raw)
+  if (Number.isFinite(rate) && rate >= 0 && rate <= 1) return rate
+  // eslint-disable-next-line no-console
+  console.warn(
+    `${variable}="${raw}" não é uma taxa de 0 a 1; usando ${fallback}.`
+  )
+  return fallback
+}
+
 export function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN
   const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT || 'production'
@@ -51,42 +95,29 @@ export function initSentry() {
       }),
     ],
 
-    // Performance Monitoring
-    /* v8 ignore next 2 */
-    tracesSampleRate:
-      Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE) || 1.0,
+    tracesSampleRate: sampleRate('VITE_SENTRY_TRACES_SAMPLE_RATE', 1),
+    replaysSessionSampleRate: sampleRate(
+      'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE',
+      0.1
+    ),
+    replaysOnErrorSampleRate: sampleRate(
+      'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE',
+      1
+    ),
 
-    // Session Replay
-    /* v8 ignore start */
-    replaysSessionSampleRate:
-      Number(import.meta.env.VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE) || 0.1,
-    replaysOnErrorSampleRate:
-      Number(import.meta.env.VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE) || 1.0,
-    /* v8 ignore stop */
+    // Descarta o que não é erro do app: extensões do navegador e scripts de terceiros. Decide
+    // pelo arquivo de cada frame da pilha, não por palavras na mensagem, para não descartar um
+    // erro do app que só mencione "extension" ou "google".
+    beforeSend(event) {
+      const frames = event.exception?.values?.[0]?.stacktrace?.frames ?? []
+      const filenames = frames.flatMap(frame =>
+        frame.filename ? [frame.filename] : []
+      )
 
-    // Filtrar erros irrelevantes
-    // eslint-disable-next-line complexity
-    beforeSend(event, hint) {
-      // Ignorar erros de extensões do browser
-      if (
-        event.exception?.values?.[0]?.value?.includes('extension') ||
-        /* v8 ignore next */
-        event.exception?.values?.[0]?.value?.includes('chrome-extension')
-      ) {
-        return null
-      }
-
-      // Ignorar erros de scripts externos (ads, analytics, etc)
-      const error = hint.originalException
-      if (error instanceof Error && error.stack) {
-        if (
-          error.stack.includes('google') ||
-          error.stack.includes('facebook') ||
-          error.stack.includes('analytics')
-        ) {
-          return null
-        }
-      }
+      const isBrowserExtension = filenames.some(filename =>
+        BROWSER_EXTENSION_SCHEMES.some(scheme => filename.startsWith(scheme))
+      )
+      if (isBrowserExtension || filenames.some(isExternalOrigin)) return null
 
       return event
     },

@@ -4,7 +4,7 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
-## 2026-12-18 — Sentry: taxa 0 vale, e o filtro do `beforeSend` olha o arquivo de cada frame
+## 2026-12-18 — Sentry: taxa 0 vale, e o filtro do `beforeSend` olha o frame que lançou o erro
 
 **Contexto**: o faladoria-web corrigiu dois defeitos no `sentry.ts` dele (DECISIONS de lá,
 2026-12-11), e a regra é que melhoria achada num projeto volta para o template. No template, os
@@ -22,13 +22,26 @@ stack.includes('google')            erro do app em loadGoogleMaps.js era descart
 - `sampleRate(variável, padrão)`: vazio usa o padrão; um número de 0 a 1 é usado como veio,
   inclusive o 0; qualquer outra coisa mantém o padrão e avisa no console com o nome da variável.
   Monitoramento mal configurado não derruba o app.
-- `beforeSend` decide pelo `filename` de cada frame da pilha: esquema de extensão
+- `beforeSend` decide pelo `filename` do frame que lançou o erro: esquema de extensão
   (`chrome-extension://`, `moz-extension://`) ou domínio de terceiro conhecido, comparado por
   igualdade ou subdomínio (`connect.facebook.net` casa com `facebook.net`, `notfacebook.com` não).
   A mensagem do erro não entra na decisão.
+- Qual frame: o Sentry ordena `exception.values` da causa para o erro lançado, e os `frames` de
+  quem chamou para quem lançou ([Chained Exceptions e Stack Trace Interface](https://develop.sentry.dev/sdk/telemetry/errors/)).
+  Vale o último frame com arquivo do último valor:
+
+  ```
+  values  [causa (GTM)]  [lançado: frames  gtm.js → index.js]
+                                                    ^ origem: app, o erro chega ao Sentry
+  ```
+
+  Olhar qualquer frame descartaria o erro do app chamado por um script externo (um callback do
+  GTM); olhar o primeiro valor julgaria a causa no lugar do erro (achados do CodeRabbit no PR #65).
+
 - Testes de regra para cada defeito acima, mais o domínio que só contém o nome de um terceiro.
   Prova inversa com cinco mutações (voltar ao `||`, filtrar por palavra na mensagem, tirar a checagem
-  de extensão, comparar domínio por "contém", aceitar só domínio exato): todas pegas.
+  de extensão, comparar domínio por "contém", aceitar só domínio exato): todas pegas. Depois, mais
+  três para a origem (primeiro valor, qualquer frame, primeiro frame): todas pegas.
 
 **Alternativas rejeitadas**:
 
